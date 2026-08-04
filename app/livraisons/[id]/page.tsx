@@ -81,7 +81,14 @@ export default function LivraisonDetail({ params }: { params: Promise<{ id: stri
   }
 
   const printRecu = (pid: string) => {
-    window.open(`/api/recu?paiement_id=${pid}`, '_blank')
+    const url = `/api/recu?paiement_id=${pid}`
+    const a = document.createElement('a')
+    a.href = url
+    a.target = '_blank'
+    a.rel = 'noopener noreferrer'
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
   }
 
   const sendWhatsApp = (paiement: Paiement) => {
@@ -122,7 +129,13 @@ export default function LivraisonDetail({ params }: { params: Promise<{ id: stri
     const url = phone
       ? `https://wa.me/${phone}?text=${encoded}`
       : `https://wa.me/?text=${encoded}`
-    window.open(url, '_blank')
+    const a = document.createElement('a')
+    a.href = url
+    a.target = '_blank'
+    a.rel = 'noopener noreferrer'
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
   }
 
   const fmt = (n: number) => n.toLocaleString('fr-MA', { maximumFractionDigits: 2 }) + ' dh'
