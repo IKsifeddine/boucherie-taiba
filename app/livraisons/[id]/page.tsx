@@ -22,7 +22,6 @@ const STATUT: Record<string, { label: string; cls: string }> = {
   soldee: { label: 'Soldée', cls: 'bg-green-50 text-green-700' },
 }
 
-// Icône WhatsApp SVG
 function WhatsAppIcon({ size = 16 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor">
@@ -38,6 +37,7 @@ export default function LivraisonDetail({ params }: { params: Promise<{ id: stri
   const [lignes, setLignes] = useState<Ligne[]>([])
   const [paiements, setPaiements] = useState<Paiement[]>([])
   const [loading, setLoading] = useState(true)
+  const [deleting, setDeleting] = useState(false)
 
   const [showPay, setShowPay] = useState(false)
   const [montant, setMontant] = useState('')
@@ -80,10 +80,22 @@ export default function LivraisonDetail({ params }: { params: Promise<{ id: stri
     load()
   }
 
-  const printRecu = (pid: string) => {
-    const url = `/api/recu?paiement_id=${pid}`
+  const deleteLivraison = async () => {
+    if (!confirm('Supprimer cette livraison et tous ses paiements ? Cette action est irréversible.')) return
+    setDeleting(true)
+    const res = await fetch(`/api/livraisons/${id}`, { method: 'DELETE' })
+    if (res.ok) {
+      router.push('/livraisons')
+    } else {
+      alert('Erreur lors de la suppression')
+      setDeleting(false)
+    }
+  }
+
+  // Ouvre le reçu dans un nouvel onglet
+  const openRecu = (pid: string) => {
     const a = document.createElement('a')
-    a.href = url
+    a.href = `/api/recu?paiement_id=${pid}`
     a.target = '_blank'
     a.rel = 'noopener noreferrer'
     document.body.appendChild(a)
@@ -102,7 +114,7 @@ export default function LivraisonDetail({ params }: { params: Promise<{ id: stri
     ).join('\n')
 
     const message = [
-      `*Recu de paiement - Boucherie Taiba طيبة*`,
+      `*Recu de paiement - Boucherie Taiba*`,
       `_________________________________`,
       ``,
       `Fournisseur : *${livraison.fournisseur_nom}*`,
@@ -129,6 +141,7 @@ export default function LivraisonDetail({ params }: { params: Promise<{ id: stri
     const url = phone
       ? `https://wa.me/${phone}?text=${encoded}`
       : `https://wa.me/?text=${encoded}`
+
     const a = document.createElement('a')
     a.href = url
     a.target = '_blank'
@@ -148,60 +161,83 @@ export default function LivraisonDetail({ params }: { params: Promise<{ id: stri
 
   return (
     <div className="max-w-2xl">
+      {/* Header */}
       <div className="flex items-center gap-3 mb-6">
         <button onClick={() => router.back()} className="text-gray-400 hover:text-gray-600">
           <ArrowLeft size={20} />
         </button>
-        <div className="flex-1">
-          <h1 className="text-xl font-semibold text-gray-900">{livraison.fournisseur_nom}</h1>
+        <div className="flex-1 min-w-0">
+          <h1 className="text-xl font-semibold text-gray-900 truncate">{livraison.fournisseur_nom}</h1>
           <p className="text-sm text-gray-400">{fmtDate(livraison.date_livraison)}</p>
         </div>
-        <span className={`text-xs px-2.5 py-1 rounded-full font-medium ${s.cls}`}>{s.label}</span>
+        <div className="flex items-center gap-2 flex-shrink-0">
+          <span className={`text-xs px-2.5 py-1 rounded-full font-medium ${s.cls}`}>{s.label}</span>
+          <button
+            onClick={deleteLivraison}
+            disabled={deleting}
+            title="Supprimer la livraison"
+            className="text-gray-300 hover:text-red-500 transition-colors p-1"
+          >
+            <Trash2 size={18} />
+          </button>
+        </div>
       </div>
 
       {/* Résumé financier */}
-      <div className="grid grid-cols-3 gap-3 mb-6">
-        <div className="bg-white rounded-xl border border-gray-100 p-4 text-center">
+      <div className="grid grid-cols-3 gap-2 mb-5">
+        <div className="bg-white rounded-xl border border-gray-100 p-3 text-center">
           <p className="text-xs text-gray-400 mb-1">Total</p>
-          <p className="text-lg font-semibold text-gray-900">{fmt(livraison.total_livraison)}</p>
+          <p className="text-base font-semibold text-gray-900">{fmt(livraison.total_livraison)}</p>
         </div>
-        <div className="bg-white rounded-xl border border-gray-100 p-4 text-center">
+        <div className="bg-white rounded-xl border border-gray-100 p-3 text-center">
           <p className="text-xs text-gray-400 mb-1">Payé</p>
-          <p className="text-lg font-semibold text-green-600">{fmt(livraison.total_paye)}</p>
+          <p className="text-base font-semibold text-green-600">{fmt(livraison.total_paye)}</p>
         </div>
-        <div className={`rounded-xl border p-4 text-center ${livraison.reste_a_payer === 0 ? 'bg-green-50 border-green-100' : 'bg-red-50 border-red-100'}`}>
+        <div className={`rounded-xl border p-3 text-center ${livraison.reste_a_payer === 0 ? 'bg-green-50 border-green-100' : 'bg-red-50 border-red-100'}`}>
           <p className="text-xs text-gray-400 mb-1">Reste</p>
-          <p className={`text-lg font-semibold ${livraison.reste_a_payer === 0 ? 'text-green-600' : 'text-red-600'}`}>
+          <p className={`text-base font-semibold ${livraison.reste_a_payer === 0 ? 'text-green-600' : 'text-red-600'}`}>
             {fmt(livraison.reste_a_payer)}
           </p>
         </div>
       </div>
 
-      {/* Lignes de livraison */}
-      <div className="bg-white rounded-xl border border-gray-100 p-5 mb-5">
-        <h2 className="text-sm font-medium text-gray-700 mb-4">Articles livrés</h2>
+      {/* Articles */}
+      <div className="bg-white rounded-xl border border-gray-100 p-4 mb-4">
+        <h2 className="text-sm font-medium text-gray-700 mb-3">Articles livrés</h2>
         <div className="divide-y divide-gray-50">
-          <div className="grid grid-cols-4 pb-2 text-xs text-gray-400">
+          {/* Header desktop */}
+          <div className="hidden sm:grid grid-cols-4 pb-2 text-xs text-gray-400">
             <span className="col-span-2">Produit</span>
             <span className="text-right">Qté × Prix</span>
             <span className="text-right">Sous-total</span>
           </div>
           {lignes.map(l => (
-            <div key={l.id} className="grid grid-cols-4 py-3 text-sm">
-              <span className="col-span-2 font-medium text-gray-800">{l.produit_nom}</span>
-              <span className="text-right text-gray-400">{l.quantite_kg} kg × {fmt(l.prix_par_kg)}</span>
-              <span className="text-right font-medium text-gray-800">{fmt(l.sous_total)}</span>
+            <div key={l.id} className="py-2.5">
+              {/* Mobile layout */}
+              <div className="sm:hidden flex justify-between items-start">
+                <div>
+                  <p className="text-sm font-medium text-gray-800">{l.produit_nom}</p>
+                  <p className="text-xs text-gray-400 mt-0.5">{l.quantite_kg} kg × {fmt(l.prix_par_kg)}</p>
+                </div>
+                <p className="text-sm font-semibold text-gray-800">{fmt(l.sous_total)}</p>
+              </div>
+              {/* Desktop layout */}
+              <div className="hidden sm:grid grid-cols-4 text-sm">
+                <span className="col-span-2 font-medium text-gray-800">{l.produit_nom}</span>
+                <span className="text-right text-gray-400">{l.quantite_kg} kg × {fmt(l.prix_par_kg)}</span>
+                <span className="text-right font-medium text-gray-800">{fmt(l.sous_total)}</span>
+              </div>
             </div>
           ))}
-          <div className="grid grid-cols-4 pt-3 text-sm font-semibold text-gray-900">
-            <span className="col-span-3 text-right">Total</span>
-            <span className="text-right">{fmt(livraison.total_livraison)}</span>
+          <div className="flex justify-between pt-2.5 text-sm font-semibold text-gray-900">
+            <span>Total</span>
+            <span>{fmt(livraison.total_livraison)}</span>
           </div>
         </div>
       </div>
 
       {/* Paiements */}
-      <div className="bg-white rounded-xl border border-gray-100 p-5">
+      <div className="bg-white rounded-xl border border-gray-100 p-4">
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-sm font-medium text-gray-700">Paiements reçus</h2>
           {livraison.statut !== 'soldee' && (
@@ -210,7 +246,7 @@ export default function LivraisonDetail({ params }: { params: Promise<{ id: stri
               className="inline-flex items-center gap-1.5 bg-red-600 text-white px-3 py-1.5 rounded-lg text-xs font-medium hover:bg-red-700 transition-colors"
             >
               <Plus size={14} />
-              Enregistrer un paiement
+              Paiement
             </button>
           )}
         </div>
@@ -226,7 +262,7 @@ export default function LivraisonDetail({ params }: { params: Promise<{ id: stri
                   step="0.5"
                   value={montant}
                   onChange={e => setMontant(e.target.value)}
-                  placeholder={`Max : ${fmt(livraison.reste_a_payer)}`}
+                  placeholder={`Max ${fmt(livraison.reste_a_payer)}`}
                   className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-red-200 focus:border-red-400 outline-none bg-white"
                 />
               </div>
@@ -245,7 +281,7 @@ export default function LivraisonDetail({ params }: { params: Promise<{ id: stri
               <input
                 value={note}
                 onChange={e => setNote(e.target.value)}
-                placeholder="ex: paiement en espèces"
+                placeholder="ex: espèces"
                 className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-red-200 focus:border-red-400 outline-none"
               />
             </div>
@@ -255,9 +291,9 @@ export default function LivraisonDetail({ params }: { params: Promise<{ id: stri
                 disabled={saving || !montant}
                 className="bg-red-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-red-700 disabled:opacity-50 transition-colors"
               >
-                {saving ? 'Enregistrement…' : 'Confirmer le paiement'}
+                {saving ? 'Enregistrement…' : 'Confirmer'}
               </button>
-              <button onClick={() => setShowPay(false)} className="text-sm text-gray-500 hover:text-gray-700 px-3">
+              <button onClick={() => setShowPay(false)} className="text-sm text-gray-500 px-3">
                 Annuler
               </button>
             </div>
@@ -269,38 +305,37 @@ export default function LivraisonDetail({ params }: { params: Promise<{ id: stri
         ) : (
           <div className="divide-y divide-gray-50">
             {paiements.map(p => (
-              <div key={p.id} className="flex items-center justify-between py-3">
-                <div>
-                  <p className="text-sm font-semibold text-green-700">{fmt(p.montant)}</p>
-                  <p className="text-xs text-gray-400">{fmtDate(p.date_paiement)}{p.note ? ` · ${p.note}` : ''}</p>
-                </div>
-                <div className="flex items-center gap-1">
-                  {/* WhatsApp */}
-                  <button
-                    onClick={() => sendWhatsApp(p)}
-                    title="Envoyer sur WhatsApp"
-                    className="flex items-center gap-1.5 text-white bg-green-500 hover:bg-green-600 transition-colors px-2.5 py-1.5 rounded-lg text-xs font-medium"
-                  >
-                    <WhatsAppIcon size={14} />
-                    WhatsApp
-                  </button>
-                  {/* Reçu PDF */}
-                  <button
-                    onClick={() => printRecu(p.id)}
-                    title="Imprimer le reçu"
-                    className="flex items-center gap-1.5 text-gray-500 hover:text-blue-600 border border-gray-200 hover:border-blue-300 transition-colors px-2.5 py-1.5 rounded-lg text-xs"
-                  >
-                    <Printer size={13} />
-                    Reçu
-                  </button>
-                  {/* Supprimer */}
-                  <button
-                    onClick={() => deletePaiement(p.id)}
-                    title="Supprimer"
-                    className="text-gray-300 hover:text-red-400 transition-colors p-1.5"
-                  >
-                    <Trash2 size={15} />
-                  </button>
+              <div key={p.id} className="py-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-green-700">{fmt(p.montant)}</p>
+                    <p className="text-xs text-gray-400 mt-0.5">{fmtDate(p.date_paiement)}{p.note ? ` · ${p.note}` : ''}</p>
+                  </div>
+                  <div className="flex items-center gap-1.5 flex-shrink-0">
+                    {/* WhatsApp - toujours visible */}
+                    <button
+                      onClick={() => sendWhatsApp(p)}
+                      className="flex items-center gap-1 text-white bg-green-500 hover:bg-green-600 transition-colors px-2 py-1.5 rounded-lg text-xs font-medium"
+                    >
+                      <WhatsAppIcon size={13} />
+                      <span className="hidden sm:inline">WhatsApp</span>
+                    </button>
+                    {/* Reçu */}
+                    <button
+                      onClick={() => openRecu(p.id)}
+                      className="flex items-center gap-1 text-gray-600 bg-gray-100 hover:bg-gray-200 transition-colors px-2 py-1.5 rounded-lg text-xs"
+                    >
+                      <Printer size={13} />
+                      <span className="hidden sm:inline">Reçu</span>
+                    </button>
+                    {/* Supprimer paiement */}
+                    <button
+                      onClick={() => deletePaiement(p.id)}
+                      className="text-gray-300 hover:text-red-400 transition-colors p-1"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
                 </div>
               </div>
             ))}
@@ -313,6 +348,17 @@ export default function LivraisonDetail({ params }: { params: Promise<{ id: stri
             Livraison entièrement soldée
           </div>
         )}
+      </div>
+
+      {/* Supprimer livraison */}
+      <div className="mt-6 pt-4 border-t border-gray-100">
+        <button
+          onClick={deleteLivraison}
+          disabled={deleting}
+          className="text-xs text-red-400 hover:text-red-600 transition-colors disabled:opacity-50"
+        >
+          {deleting ? 'Suppression…' : 'Supprimer cette livraison'}
+        </button>
       </div>
     </div>
   )
