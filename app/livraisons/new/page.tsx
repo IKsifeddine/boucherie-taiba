@@ -1,7 +1,7 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Plus, Trash2 } from 'lucide-react'
+import { Plus, Trash2, ChevronDown } from 'lucide-react'
 
 interface Fournisseur { id: string; nom: string }
 interface Produit { id: string; nom: string; unite: string }
@@ -30,13 +30,11 @@ export default function NouvelleLivraison() {
     Promise.all([
       fetch('/api/fournisseurs').then(r => r.json()),
       fetch('/api/produits').then(r => r.json()),
-    ]).then(([f, p]) => { setFournisseurs(f); setProduits(p) })
+    ]).then(([f, p]) => { setFournisseurs(Array.isArray(f) ? f : []); setProduits(Array.isArray(p) ? p : []) })
   }, [])
 
   const total = lignes.reduce((s, l) => {
-    const q = parseFloat(l.quantite_kg) || 0
-    const p = parseFloat(l.prix_par_kg) || 0
-    return s + q * p
+    return s + (parseFloat(l.quantite_kg) || 0) * (parseFloat(l.prix_par_kg) || 0)
   }, 0)
 
   const addLigne = () =>
@@ -67,7 +65,6 @@ export default function NouvelleLivraison() {
     if (lignes.some(l => !l.quantite_kg || !l.prix_par_kg)) { setError('Remplissez quantité et prix pour chaque article'); return }
     setError(''); setSaving(true)
 
-    // Si nouveau produit → créer d'abord
     const lignesFinales = await Promise.all(lignes.map(async l => {
       if (l.isNew && l.nouveauNom) {
         const res = await fetch('/api/produits', {
@@ -96,140 +93,158 @@ export default function NouvelleLivraison() {
 
   return (
     <div className="max-w-2xl">
-      <h1 className="text-xl font-semibold text-gray-900 mb-6">Nouvelle livraison</h1>
+      <h1 className="text-lg font-semibold text-gray-900 mb-4">Nouvelle livraison</h1>
 
-      <div className="bg-white rounded-xl border border-gray-100 p-6 space-y-5">
-        {/* Fournisseur + date */}
-        <div className="grid grid-cols-2 gap-4">
-          <div>
-            <label className="block text-xs text-gray-500 mb-1.5">Fournisseur *</label>
+      <div className="bg-white rounded-xl border border-gray-100 p-4 space-y-4">
+
+        {/* Fournisseur */}
+        <div>
+          <label className="block text-xs text-gray-500 mb-1.5 font-medium">Fournisseur *</label>
+          <div className="relative">
             <select
               value={fournisseurId}
               onChange={e => setFournisseurId(e.target.value)}
-              className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-red-200 focus:border-red-400 outline-none bg-white"
+              className="w-full border border-gray-200 rounded-xl px-4 py-3.5 text-base focus:ring-2 focus:ring-red-200 focus:border-red-400 outline-none bg-white appearance-none"
             >
-              <option value="">Choisir…</option>
+              <option value="">Choisir un fournisseur…</option>
               {fournisseurs.map(f => <option key={f.id} value={f.id}>{f.nom}</option>)}
             </select>
+            <ChevronDown size={18} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
           </div>
-          <div>
-            <label className="block text-xs text-gray-500 mb-1.5">Date *</label>
-            <input
-              type="date"
-              value={date}
-              onChange={e => setDate(e.target.value)}
-              className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-red-200 focus:border-red-400 outline-none"
-            />
-          </div>
+        </div>
+
+        {/* Date */}
+        <div>
+          <label className="block text-xs text-gray-500 mb-1.5 font-medium">Date</label>
+          <input
+            type="date"
+            value={date}
+            onChange={e => setDate(e.target.value)}
+            className="w-full border border-gray-200 rounded-xl px-4 py-3.5 text-base focus:ring-2 focus:ring-red-200 focus:border-red-400 outline-none"
+          />
         </div>
 
         {/* Articles */}
         <div>
           <div className="flex items-center justify-between mb-3">
             <label className="text-xs text-gray-500 font-medium uppercase tracking-wide">Articles</label>
-            <span className="text-xs text-gray-400">{lignes.length} article(s)</span>
+            <span className="text-xs text-gray-400 bg-gray-100 px-2 py-0.5 rounded-full">{lignes.length}</span>
           </div>
 
           <div className="space-y-3">
-            {/* Header */}
-            <div className="grid grid-cols-12 gap-2 text-xs text-gray-400 px-1">
-              <div className="col-span-5">Produit</div>
-              <div className="col-span-3">Quantité (kg)</div>
-              <div className="col-span-3">Prix / kg</div>
-              <div className="col-span-1"></div>
-            </div>
-
             {lignes.map((l, i) => (
-              <div key={i} className="grid grid-cols-12 gap-2 items-start">
-                <div className="col-span-5">
+              <div key={i} className="bg-gray-50 rounded-xl p-3 space-y-2.5">
+                {/* Produit */}
+                <div className="relative">
                   {l.isNew ? (
                     <input
                       autoFocus
                       value={l.nouveauNom || ''}
                       onChange={e => updateLigne(i, 'nouveauNom', e.target.value)}
-                      placeholder="Nom du produit"
-                      className="w-full border border-blue-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-200 outline-none"
+                      placeholder="Nom du nouveau produit"
+                      className="w-full border border-blue-300 rounded-xl px-4 py-3 text-base focus:ring-2 focus:ring-blue-200 outline-none bg-white"
                     />
                   ) : (
-                    <select
-                      value={l.produit_id}
-                      onChange={e => selectProduit(i, e.target.value)}
-                      className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-red-200 focus:border-red-400 outline-none bg-white"
-                    >
-                      <option value="">Choisir…</option>
-                      {produits.map(p => <option key={p.id} value={p.id}>{p.nom}</option>)}
-                      <option value="__nouveau__">+ Nouveau produit</option>
-                    </select>
-                  )}
-                </div>
-                <div className="col-span-3">
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.1"
-                    value={l.quantite_kg}
-                    onChange={e => updateLigne(i, 'quantite_kg', e.target.value)}
-                    placeholder="0"
-                    className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-red-200 focus:border-red-400 outline-none"
-                  />
-                </div>
-                <div className="col-span-3">
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.5"
-                    value={l.prix_par_kg}
-                    onChange={e => updateLigne(i, 'prix_par_kg', e.target.value)}
-                    placeholder="0 dh"
-                    className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-red-200 focus:border-red-400 outline-none"
-                  />
-                </div>
-                <div className="col-span-1 flex items-center pt-2">
-                  {lignes.length > 1 && (
-                    <button onClick={() => removeLigne(i)} className="text-gray-300 hover:text-red-400 transition-colors">
-                      <Trash2 size={16} />
-                    </button>
+                    <>
+                      <select
+                        value={l.produit_id}
+                        onChange={e => selectProduit(i, e.target.value)}
+                        className="w-full border border-gray-200 rounded-xl px-4 py-3 text-base focus:ring-2 focus:ring-red-200 focus:border-red-400 outline-none bg-white appearance-none"
+                      >
+                        <option value="">Choisir un produit…</option>
+                        {produits.map(p => <option key={p.id} value={p.id}>{p.nom}</option>)}
+                        <option value="__nouveau__">+ Nouveau produit</option>
+                      </select>
+                      <ChevronDown size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
+                    </>
                   )}
                 </div>
 
-                {/* Sous-total */}
-                {l.quantite_kg && l.prix_par_kg && (
-                  <div className="col-span-11 text-right text-xs text-gray-400 -mt-1 pr-1">
-                    = {fmt((parseFloat(l.quantite_kg) || 0) * (parseFloat(l.prix_par_kg) || 0))}
+                {/* Quantité + Prix côte à côte */}
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-xs text-gray-400 mb-1">Quantité (kg)</label>
+                    <input
+                      type="number"
+                      inputMode="decimal"
+                      min="0"
+                      step="0.1"
+                      value={l.quantite_kg}
+                      onChange={e => updateLigne(i, 'quantite_kg', e.target.value)}
+                      placeholder="0"
+                      className="w-full border border-gray-200 rounded-xl px-3 py-3 text-base focus:ring-2 focus:ring-red-200 focus:border-red-400 outline-none bg-white"
+                    />
                   </div>
-                )}
+                  <div>
+                    <label className="block text-xs text-gray-400 mb-1">Prix / kg (dh)</label>
+                    <input
+                      type="number"
+                      inputMode="decimal"
+                      min="0"
+                      step="0.5"
+                      value={l.prix_par_kg}
+                      onChange={e => updateLigne(i, 'prix_par_kg', e.target.value)}
+                      placeholder="0"
+                      className="w-full border border-gray-200 rounded-xl px-3 py-3 text-base focus:ring-2 focus:ring-red-200 focus:border-red-400 outline-none bg-white"
+                    />
+                  </div>
+                </div>
+
+                {/* Sous-total + supprimer */}
+                <div className="flex items-center justify-between pt-1">
+                  {l.quantite_kg && l.prix_par_kg ? (
+                    <span className="text-sm font-semibold text-gray-800">
+                      = {fmt((parseFloat(l.quantite_kg) || 0) * (parseFloat(l.prix_par_kg) || 0))}
+                    </span>
+                  ) : (
+                    <span />
+                  )}
+                  {lignes.length > 1 && (
+                    <button
+                      onClick={() => removeLigne(i)}
+                      className="flex items-center gap-1 text-xs text-red-400 hover:text-red-600 transition-colors py-1 px-2"
+                    >
+                      <Trash2 size={13} />
+                      Supprimer
+                    </button>
+                  )}
+                </div>
               </div>
             ))}
           </div>
 
+          {/* Ajouter article */}
           <button
             onClick={addLigne}
-            className="mt-3 inline-flex items-center gap-1.5 text-sm text-blue-600 hover:text-blue-700"
+            className="mt-3 w-full flex items-center justify-center gap-2 border-2 border-dashed border-gray-200 rounded-xl py-3 text-sm text-gray-500 hover:border-red-300 hover:text-red-500 transition-colors"
           >
-            <Plus size={15} />
+            <Plus size={16} />
             Ajouter un article
           </button>
         </div>
 
         {/* Total */}
-        <div className="border-t border-gray-100 pt-4 flex justify-between items-center">
-          <span className="text-sm text-gray-500">Total livraison</span>
-          <span className="text-xl font-semibold text-gray-900">{fmt(total)}</span>
+        <div className="bg-gray-50 rounded-xl px-4 py-3 flex justify-between items-center">
+          <span className="text-sm text-gray-500 font-medium">Total livraison</span>
+          <span className="text-2xl font-bold text-gray-900">{fmt(total)}</span>
         </div>
 
-        {error && <p className="text-sm text-red-600 bg-red-50 px-3 py-2 rounded-lg">{error}</p>}
+        {error && (
+          <p className="text-sm text-red-600 bg-red-50 px-4 py-3 rounded-xl">{error}</p>
+        )}
 
+        {/* Boutons */}
         <div className="flex gap-3 pt-1">
           <button
             onClick={submit}
             disabled={saving}
-            className="bg-red-600 text-white px-5 py-2 rounded-lg text-sm font-medium hover:bg-red-700 disabled:opacity-50 transition-colors"
+            className="flex-1 bg-red-600 text-white py-4 rounded-xl text-base font-semibold hover:bg-red-700 disabled:opacity-50 transition-colors"
           >
             {saving ? 'Enregistrement…' : 'Enregistrer la livraison'}
           </button>
           <button
             onClick={() => router.back()}
-            className="text-sm text-gray-500 hover:text-gray-700 px-3"
+            className="px-5 py-4 rounded-xl text-sm text-gray-500 bg-gray-100 hover:bg-gray-200 transition-colors"
           >
             Annuler
           </button>

@@ -5,6 +5,9 @@ import Sidebar from '@/components/Sidebar'
 export const metadata: Metadata = {
   title: 'Boucherie Taiba – Gestion fournisseurs',
   description: 'Suivi des livraisons et paiements fournisseurs',
+  icons: {
+    icon: "/logo.png",
+  },
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
