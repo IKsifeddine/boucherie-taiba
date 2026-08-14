@@ -1,7 +1,7 @@
 'use client'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { LayoutDashboard, Users, Truck, Banknote, Menu, X } from 'lucide-react'
+import { LayoutDashboard, Users, Truck, Banknote, Menu, X, LogOut } from 'lucide-react'
 import Image from 'next/image'
 import { useState } from 'react'
 
@@ -15,6 +15,11 @@ const nav = [
 export default function Sidebar() {
   const pathname = usePathname()
   const [open, setOpen] = useState(false)
+
+  const logout = async () => {
+    await fetch('/api/auth/logout', { method: 'POST' })
+    window.location.href = '/login'
+  }
 
   const NavLinks = () => (
     <>
