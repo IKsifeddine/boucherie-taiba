@@ -1,5 +1,6 @@
 'use client'
 import { useState } from 'react'
+import * as XLSX from 'xlsx'
 
 export default function ExportExcel() {
   const [loading, setLoading] = useState(false)
