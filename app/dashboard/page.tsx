@@ -1,8 +1,10 @@
 'use client'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { AlertTriangle, TrendingDown, Truck, CheckCircle } from 'lucide-react'
+import { Plus, UserPlus, ChevronRight } from 'lucide-react'
 import ExportExcel from '@/components/ExportExcel'
+import Stamp, { Loading } from '@/components/Stamp'
+import { fmt, fmtShort } from '@/lib/format'
 
 interface FournisseurSolde {
   id: string
@@ -23,7 +25,7 @@ interface LivraisonResume {
 
 export default function Dashboard() {
   const [fournisseurs, setFournisseurs] = useState<FournisseurSolde[]>([])
-  const [livraisons, setLivraisons] = useState<LivraisonResume[]>([])
+  const [aPayer, setAPayer] = useState<LivraisonResume[]>([])
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
@@ -32,119 +34,114 @@ export default function Dashboard() {
       fetch('/api/livraisons').then(r => r.json()),
     ]).then(([f, l]) => {
       setFournisseurs(Array.isArray(f) ? f : [])
-      setLivraisons(Array.isArray(l) ? l.filter((lv: LivraisonResume) => lv.statut !== 'soldee').slice(0, 8) : [])
+      setAPayer(Array.isArray(l) ? l.filter((lv: LivraisonResume) => lv.statut !== 'soldee') : [])
       setLoading(false)
     })
   }, [])
 
-  const totalDette = fournisseurs.reduce((s, f) => s + (f.solde_total || 0), 0)
-  const nbEnCours = livraisons.length
+  if (loading) return <Loading />
 
-  const fmt = (n: number) => n.toLocaleString('fr-MA', { maximumFractionDigits: 2 }) + ' dh'
-  const fmtDate = (d: string) => new Date(d).toLocaleDateString('fr-MA', { day: '2-digit', month: 'short' })
-
-  if (loading) return <div className="text-gray-400 text-sm pt-10 text-center">Chargement…</div>
+  const totalDette = fournisseurs.reduce((s, f) => s + (Number(f.solde_total) || 0), 0)
+  const debiteurs = fournisseurs
+    .filter(f => f.solde_total > 0)
+    .sort((a, b) => b.solde_total - a.solde_total)
+  const max = debiteurs[0]?.solde_total || 1
+  const today = new Date().toLocaleDateString('fr-MA', { weekday: 'long', day: 'numeric', month: 'long' })
 
   return (
-    <div className="max-w-2xl">
-      <h1 className="text-lg font-semibold text-gray-900 mb-4">Tableau de bord</h1>
+    <div className="max-w-5xl">
+      <header className="flex flex-wrap items-end justify-between gap-4 mb-8">
+        <div>
+          <h1 className="text-[28px] leading-tight font-medium">Tableau de bord</h1>
+          <p className="text-sm text-ink-3 mt-1 first-letter:uppercase">{today}</p>
+        </div>
+        <Link href="/livraisons/new" className="btn btn-primary h-11 px-5 max-sm:w-full">
+          <Plus size={18} strokeWidth={1.75} />
+          Nouvelle livraison
+        </Link>
+      </header>
 
-      {/* Stats — 3 cards bien lisibles sur mobile */}
-      <div className="grid grid-cols-3 gap-2 mb-5">
-        <div className="bg-white rounded-xl border border-gray-100 p-3 text-center">
-          <p className="text-xs text-gray-400 mb-1 leading-tight">Dette totale</p>
-          <p className="text-base font-bold text-red-600 leading-tight">{fmt(totalDette)}</p>
-        </div>
-        <div className="bg-white rounded-xl border border-gray-100 p-3 text-center">
-          <p className="text-xs text-gray-400 mb-1 leading-tight">En cours</p>
-          <p className="text-base font-bold text-amber-600">{nbEnCours}</p>
-        </div>
-        <div className="bg-white rounded-xl border border-gray-100 p-3 text-center">
-          <p className="text-xs text-gray-400 mb-1 leading-tight">Fournisseurs</p>
-          <p className="text-base font-bold text-gray-800">{fournisseurs.filter(f => f.solde_total > 0).length}</p>
-        </div>
+      <div className="grid gap-5 lg:grid-cols-[1.35fr_1fr] items-start">
+        {/* Le total, comme en bas d'un ticket de caisse */}
+        <section className="card p-6">
+          <p className="text-sm text-ink-2">Dette fournisseurs</p>
+          <p className="money text-[32px] sm:text-[40px] leading-none break-all font-medium text-accent mt-3">{fmt(totalDette)}</p>
+          <p className="text-sm text-ink-3 mt-3">
+            {aPayer.length} livraison{aPayer.length > 1 ? 's' : ''} à payer · {debiteurs.length} fournisseur
+            {debiteurs.length > 1 ? 's' : ''}
+          </p>
+
+          <div className="border-t border-dashed border-ink/15 my-6" />
+
+          <div className="flex items-baseline justify-between mb-3">
+            <h2 className="text-sm font-medium">Par fournisseur</h2>
+            <Link href="/fournisseurs" className="text-sm text-ink-2 hover:text-ink">Tout voir</Link>
+          </div>
+
+          {debiteurs.length === 0 ? (
+            <p className="text-sm text-ink-3 py-6 text-center">Aucune dette en cours</p>
+          ) : (
+            <ul className="space-y-1">
+              {debiteurs.slice(0, 6).map((f, i) => (
+                <li key={f.id}>
+                  <Link
+                    href={`/livraisons?fournisseur=${f.id}`}
+                    className="block -mx-2 px-2 py-2 rounded-[10px] hover:bg-raised/60 transition-colors"
+                  >
+                    <div className="flex items-baseline justify-between gap-3 text-sm">
+                      <span className="truncate">{f.nom}</span>
+                      <span className="money shrink-0">{fmt(f.solde_total)}</span>
+                    </div>
+                    <div className="mt-2 h-1 rounded-full bg-raised overflow-hidden">
+                      <div
+                        className={`h-full rounded-full ${i === 0 ? 'bg-accent' : 'bg-ink/25'}`}
+                        style={{ width: `${Math.max(4, (f.solde_total / max) * 100)}%` }}
+                      />
+                    </div>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        {/* Livraisons à payer */}
+        <section className="card p-2">
+          <div className="flex items-baseline justify-between px-4 pt-4 pb-2">
+            <h2 className="text-sm font-medium">À payer</h2>
+            <Link href="/livraisons" className="text-sm text-ink-2 hover:text-ink">Tout voir</Link>
+          </div>
+          {aPayer.length === 0 ? (
+            <p className="text-sm text-ink-3 py-10 text-center">Tout est soldé</p>
+          ) : (
+            <ul>
+              {aPayer.slice(0, 7).map(l => (
+                <li key={l.id}>
+                  <Link
+                    href={`/livraisons/${l.id}`}
+                    className="flex items-center gap-3 px-4 py-3 rounded-[10px] hover:bg-raised/60 transition-colors"
+                  >
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm truncate">{l.fournisseur_nom}</p>
+                      <p className="text-xs text-ink-3 mt-0.5">{fmtShort(l.date_livraison)}</p>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <p className="money text-sm">{fmt(l.reste_a_payer)}</p>
+                      <div className="mt-1"><Stamp statut={l.statut} /></div>
+                    </div>
+                    <ChevronRight size={16} strokeWidth={1.5} className="text-ink-3 shrink-0" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
       </div>
 
-      {/* Action rapide — grand bouton bien tactile */}
-      <Link
-        href="/livraisons/new"
-        className="flex items-center justify-center gap-2 w-full bg-red-600 text-white py-4 rounded-xl text-base font-semibold hover:bg-red-700 transition-colors mb-5"
-      >
-        <Truck size={20} />
-        Nouvelle livraison
-      </Link>
-
-      {/* Soldes fournisseurs */}
-      <div className="bg-white rounded-xl border border-gray-100 p-4 mb-4">
-        <div className="flex items-center justify-between mb-3">
-          <h2 className="font-medium text-gray-800 text-sm flex items-center gap-2">
-            <TrendingDown size={15} className="text-red-500" />
-            Soldes fournisseurs
-          </h2>
-          <Link href="/fournisseurs" className="text-xs text-blue-600">Voir tout</Link>
-        </div>
-        {fournisseurs.length === 0 ? (
-          <p className="text-sm text-gray-400 text-center py-4">Aucun fournisseur</p>
-        ) : (
-          <div className="divide-y divide-gray-50">
-            {fournisseurs.slice(0, 6).map(f => (
-              <Link key={f.id} href={`/livraisons?fournisseur=${f.id}`}
-                className="flex items-center justify-between py-3 group">
-                <div>
-                  <p className="text-sm font-medium text-gray-800 group-hover:text-blue-600">{f.nom}</p>
-                  <p className="text-xs text-gray-400">{f.nb_livraisons_en_cours} livraison(s)</p>
-                </div>
-                <span className={`text-sm font-bold ${f.solde_total > 0 ? 'text-red-600' : 'text-green-600'}`}>
-                  {fmt(f.solde_total)}
-                </span>
-              </Link>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* Livraisons à payer */}
-      <div className="bg-white rounded-xl border border-gray-100 p-4 mb-5">
-        <div className="flex items-center justify-between mb-3">
-          <h2 className="font-medium text-gray-800 text-sm flex items-center gap-2">
-            <AlertTriangle size={15} className="text-amber-500" />
-            À payer
-          </h2>
-          <Link href="/livraisons" className="text-xs text-blue-600">Voir tout</Link>
-        </div>
-        {livraisons.length === 0 ? (
-          <div className="text-center py-6">
-            <CheckCircle className="mx-auto text-green-400 mb-2" size={28} />
-            <p className="text-sm text-gray-400">Tout est soldé !</p>
-          </div>
-        ) : (
-          <div className="divide-y divide-gray-50">
-            {livraisons.map(l => (
-              <Link key={l.id} href={`/livraisons/${l.id}`}
-                className="flex items-center justify-between py-3 group">
-                <div>
-                  <p className="text-sm font-medium text-gray-800 group-hover:text-blue-600">{l.fournisseur_nom}</p>
-                  <p className="text-xs text-gray-400">{fmtDate(l.date_livraison)} · {fmt(l.total_livraison)}</p>
-                </div>
-                <div className="text-right">
-                  <p className="text-sm font-bold text-amber-600">{fmt(l.reste_a_payer)}</p>
-                  <span className={`text-xs px-1.5 py-0.5 rounded-full ${
-                    l.statut === 'partielle' ? 'bg-amber-50 text-amber-600' : 'bg-red-50 text-red-600'
-                  }`}>
-                    {l.statut === 'partielle' ? 'partielle' : 'en cours'}
-                  </span>
-                </div>
-              </Link>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* Actions secondaires */}
-      <div className="flex gap-2">
-        <Link href="/fournisseurs"
-          className="flex-1 flex items-center justify-center py-3 rounded-xl text-sm text-gray-700 bg-white border border-gray-200 hover:bg-gray-50 transition-colors">
-          Ajouter fournisseur
+      <div className="flex flex-wrap gap-2 mt-6">
+        <Link href="/fournisseurs" className="btn btn-secondary">
+          <UserPlus size={16} strokeWidth={1.5} />
+          Ajouter un fournisseur
         </Link>
         <ExportExcel />
       </div>

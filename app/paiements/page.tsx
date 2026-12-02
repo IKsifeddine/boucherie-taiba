@@ -1,7 +1,9 @@
 'use client'
 import { useEffect, useState } from 'react'
-import { Printer, Banknote } from 'lucide-react'
+import { Printer } from 'lucide-react'
 import Link from 'next/link'
+import { Loading } from '@/components/Stamp'
+import { fmt, fmtDate } from '@/lib/format'
 
 interface Paiement {
   id: string
@@ -21,74 +23,61 @@ export default function PaiementsPage() {
   useEffect(() => {
     fetch('/api/paiements')
       .then(r => r.json())
-      .then(d => { setPaiements(d); setLoading(false) })
+      .then(d => { setPaiements(Array.isArray(d) ? d : []); setLoading(false) })
   }, [])
 
-  const fmt = (n: number) => n.toLocaleString('fr-MA', { maximumFractionDigits: 2 }) + ' dh'
-  const fmtDate = (d: string) =>
-    new Date(d).toLocaleDateString('fr-MA', { day: '2-digit', month: 'long', year: 'numeric' })
-
+  const now = new Date()
   const totalMois = paiements
     .filter(p => {
       const d = new Date(p.date_paiement)
-      const now = new Date()
       return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear()
     })
-    .reduce((s, p) => s + p.montant, 0)
+    .reduce((s, p) => s + Number(p.montant), 0)
+  const mois = now.toLocaleDateString('fr-MA', { month: 'long' })
 
   const printRecu = (pid: string) => window.open(`/api/recu?paiement_id=${pid}`, '_blank')
 
-  if (loading) return <div className="text-gray-400 text-sm pt-10 text-center">Chargement…</div>
+  if (loading) return <Loading />
 
   return (
-    <div className="max-w-2xl">
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-xl font-semibold text-gray-900">Paiements</h1>
-        <div className="text-right">
-          <p className="text-xs text-gray-400">Payé ce mois</p>
-          <p className="text-lg font-semibold text-green-600">{fmt(totalMois)}</p>
+    <div className="max-w-3xl">
+      <header className="flex flex-wrap items-end justify-between gap-4 mb-6">
+        <h1 className="text-[28px] leading-tight font-medium">Paiements</h1>
+        <div className="sm:text-right">
+          <p className="text-sm text-ink-3">Versé en {mois}</p>
+          <p className="money text-2xl font-medium mt-1">{fmt(totalMois)}</p>
         </div>
-      </div>
+      </header>
 
       {paiements.length === 0 ? (
-        <div className="bg-white rounded-xl border border-gray-100 p-10 text-center">
-          <Banknote className="mx-auto text-gray-200 mb-3" size={36} />
-          <p className="text-gray-400 text-sm">Aucun paiement enregistré.</p>
-          <p className="text-gray-300 text-xs mt-1">Les paiements apparaissent ici depuis la page d'une livraison.</p>
+        <div className="card p-12 text-center">
+          <p className="text-sm text-ink-3">Aucun paiement enregistré</p>
+          <p className="text-sm text-ink-3 mt-1">Ajoutez un paiement depuis la page d’une livraison</p>
         </div>
       ) : (
-        <div className="bg-white rounded-xl border border-gray-100 divide-y divide-gray-50">
+        <ul className="card p-2">
           {paiements.map(p => (
-            <div key={p.id} className="flex items-center justify-between px-5 py-4">
-              <div>
-                <div className="flex items-center gap-2">
-                  <p className="text-sm font-semibold text-gray-800">{fmt(p.montant)}</p>
-                  <span className="text-xs text-gray-400">·</span>
-                  <p className="text-sm text-gray-600">{p.livraison?.fournisseur?.nom}</p>
-                </div>
-                <p className="text-xs text-gray-400 mt-0.5">
+            <li key={p.id} className="flex items-center gap-4 px-4 py-3.5">
+              <div className="flex-1 min-w-0">
+                <p className="text-[15px] truncate">{p.livraison?.fournisseur?.nom}</p>
+                <p className="text-xs text-ink-3 mt-1 truncate">
                   {fmtDate(p.date_paiement)}
                   {p.note ? ` · ${p.note}` : ''}
-                </p>
-                <p className="text-xs text-gray-300 mt-0.5">
-                  Livraison du {fmtDate(p.livraison?.date_livraison)}
+                  {p.livraison?.date_livraison ? ` · livraison du ${fmtDate(p.livraison.date_livraison)}` : ''}
                 </p>
               </div>
-              <button
-                onClick={() => printRecu(p.id)}
-                title="Imprimer le reçu"
-                className="text-gray-300 hover:text-blue-500 transition-colors p-1"
-              >
-                <Printer size={17} />
+              <span className="money text-[15px] shrink-0">{fmt(p.montant)}</span>
+              <button onClick={() => printRecu(p.id)} aria-label="Imprimer le reçu" title="Imprimer le reçu" className="icon-btn shrink-0">
+                <Printer size={18} strokeWidth={1.5} />
               </button>
-            </div>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
 
-      <p className="text-xs text-gray-300 text-center mt-4">
-        Les 50 derniers paiements · Pour ajouter un paiement, ouvrez une{' '}
-        <Link href="/livraisons" className="text-blue-400 hover:underline">livraison</Link>
+      <p className="text-xs text-ink-3 text-center mt-4">
+        Les 50 derniers paiements · Pour en ajouter un, ouvrez une{' '}
+        <Link href="/livraisons" className="text-ink-2 underline underline-offset-2 hover:text-ink">livraison</Link>
       </p>
     </div>
   )

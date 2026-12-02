@@ -1,12 +1,69 @@
 @import "tailwindcss";
 
-* { box-sizing: border-box; }
-
-body { margin: 0; }
-
-input, select, textarea {
-  outline: none;
+/* Neutres légèrement chauds (papier du carnet), un seul accent : le bordeaux du logo */
+@theme {
+  --color-page: #f6f5f2;
+  --color-card: #ffffff;
+  --color-raised: #efece7;
+  --color-ink: #1f1b16;
+  --color-ink-2: #5e554a;
+  --color-ink-3: #7b7266;
+  --color-line: rgb(31 27 22 / 0.09);
+  --color-accent: #8b1a1a;
+  --color-accent-hover: #731515;
+  --color-pos: #15803d;
+  --color-warn: #a15c07;
+  --ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
 }
-input:focus, select:focus, textarea:focus {
-  ring: 2px;
+
+@theme inline {
+  --font-sans: var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
+}
+
+@layer components {
+  .card {
+    @apply bg-card border border-line rounded-2xl;
+  }
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 h-10 px-4 rounded-[10px] text-sm font-medium
+      transition-[background-color,color,border-color,transform] duration-150 ease-soft
+      active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none
+      focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent;
+  }
+  .btn-primary {
+    @apply bg-accent text-white hover:bg-accent-hover;
+  }
+  .btn-secondary {
+    @apply bg-card border border-line text-ink hover:bg-raised;
+  }
+  .btn-ghost {
+    @apply text-ink-2 hover:bg-raised hover:text-ink;
+  }
+  .icon-btn {
+    @apply inline-flex items-center justify-center size-9 rounded-[10px] text-ink-3
+      transition-colors duration-150 hover:bg-raised hover:text-ink
+      focus-visible:outline-2 focus-visible:outline-accent;
+  }
+  .field {
+    @apply w-full h-11 rounded-[10px] border border-line bg-card px-3 text-[15px] text-ink
+      placeholder:text-ink-3 outline-none appearance-none
+      transition-[border-color,box-shadow] duration-150
+      focus:border-accent/50 focus:ring-[3px] focus:ring-accent/15;
+  }
+  .label {
+    @apply block text-[13px] text-ink-2 mb-1.5;
+  }
+  .money {
+    @apply font-mono tabular-nums;
+  }
+  /* Signature : les statuts sont des tampons encreurs */
+  .stamp {
+    @apply inline-flex items-center h-6 px-2 rounded-[4px] border-[1.5px] border-current
+      font-mono text-xs font-medium leading-none -rotate-2 whitespace-nowrap;
+  }
+}
+
+body {
+  margin: 0;
 }

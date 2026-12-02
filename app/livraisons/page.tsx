@@ -1,9 +1,10 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, Suspense } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
-import { Plus, ChevronRight } from 'lucide-react'
-import { Suspense } from 'react'
+import { Plus, ChevronRight, X } from 'lucide-react'
+import Stamp, { STATUTS, Loading } from '@/components/Stamp'
+import { fmt, fmtDate } from '@/lib/format'
 
 interface Livraison {
   id: string
@@ -16,11 +17,7 @@ interface Livraison {
   reste_a_payer: number
 }
 
-const STATUT_LABEL: Record<string, { label: string; cls: string }> = {
-  en_cours: { label: 'En cours', cls: 'bg-red-50 text-red-600' },
-  partielle: { label: 'Partielle', cls: 'bg-amber-50 text-amber-600' },
-  soldee: { label: 'Soldée', cls: 'bg-green-50 text-green-700' },
-}
+const FILTRES = ['tous', 'en_cours', 'partielle', 'soldee'] as const
 
 function LivraisonsContent() {
   const params = useSearchParams()
@@ -28,95 +25,90 @@ function LivraisonsContent() {
 
   const [livraisons, setLivraisons] = useState<Livraison[]>([])
   const [loading, setLoading] = useState(true)
-  const [filtre, setFiltre] = useState<'tous' | 'en_cours' | 'partielle' | 'soldee'>('tous')
+  const [filtre, setFiltre] = useState<(typeof FILTRES)[number]>('tous')
 
   useEffect(() => {
     fetch('/api/livraisons')
       .then(r => r.json())
-      .then(d => { setLivraisons(d); setLoading(false) })
+      .then(d => { setLivraisons(Array.isArray(d) ? d : []); setLoading(false) })
   }, [])
-
-  const fmt = (n: number) => n.toLocaleString('fr-MA', { maximumFractionDigits: 2 }) + ' dh'
-  const fmtDate = (d: string) => new Date(d).toLocaleDateString('fr-MA', { day: '2-digit', month: 'long', year: 'numeric' })
 
   const filtered = livraisons
     .filter(l => !fournisseurFilter || l.fournisseur_id === fournisseurFilter)
     .filter(l => filtre === 'tous' || l.statut === filtre)
 
-  if (loading) return <div className="text-gray-400 text-sm pt-10 text-center">Chargement…</div>
+  if (loading) return <Loading />
+
+  const nomFiltre = livraisons.find(l => l.fournisseur_id === fournisseurFilter)?.fournisseur_nom
 
   return (
     <div className="max-w-3xl">
-      <div className="flex items-center justify-between mb-6">
+      <header className="flex flex-wrap items-end justify-between gap-4 mb-6">
         <div>
-          <h1 className="text-xl font-semibold text-gray-900">Livraisons</h1>
-          {fournisseurFilter && livraisons.length > 0 && (
-            <p className="text-sm text-gray-400 mt-0.5">
-              Filtré par : {livraisons.find(l => l.fournisseur_id === fournisseurFilter)?.fournisseur_nom}
-              <Link href="/livraisons" className="ml-2 text-blue-600 text-xs hover:underline">Tout voir</Link>
-            </p>
+          <h1 className="text-[28px] leading-tight font-medium">Livraisons</h1>
+          {nomFiltre ? (
+            <Link
+              href="/livraisons"
+              className="inline-flex items-center gap-1.5 mt-2 h-7 pl-2.5 pr-2 rounded-[6px] bg-raised text-sm text-ink-2 hover:text-ink"
+            >
+              {nomFiltre}
+              <X size={14} strokeWidth={1.5} />
+            </Link>
+          ) : (
+            <p className="text-sm text-ink-3 mt-1">{livraisons.length} au total</p>
           )}
         </div>
-        <Link
-          href="/livraisons/new"
-          className="inline-flex items-center gap-2 bg-red-600 text-white px-3 py-2 rounded-lg text-sm font-medium hover:bg-red-700 transition-colors"
-        >
-          <Plus size={16} />
+        <Link href="/livraisons/new" className="btn btn-primary max-sm:w-full">
+          <Plus size={16} strokeWidth={1.75} />
           Nouvelle livraison
         </Link>
-      </div>
+      </header>
 
-      {/* Filtres */}
-      <div className="flex gap-2 mb-5">
-        {(['tous', 'en_cours', 'partielle', 'soldee'] as const).map(s => (
+      <div className="inline-flex p-1 rounded-[12px] bg-raised mb-5 max-w-full overflow-x-auto">
+        {FILTRES.map(s => (
           <button
             key={s}
             onClick={() => setFiltre(s)}
-            className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
-              filtre === s
-                ? 'bg-gray-800 text-white'
-                : 'bg-white border border-gray-200 text-gray-600 hover:bg-gray-50'
+            className={`h-8 px-3 rounded-[8px] text-sm whitespace-nowrap transition-colors duration-150 ${
+              filtre === s ? 'bg-card text-ink font-medium shadow-[0_1px_2px_rgba(31,27,22,0.08)]' : 'text-ink-2 hover:text-ink'
             }`}
           >
-            {s === 'tous' ? 'Toutes' : STATUT_LABEL[s].label}
+            {s === 'tous' ? 'Toutes' : STATUTS[s].label}
           </button>
         ))}
       </div>
 
       {filtered.length === 0 ? (
-        <div className="bg-white rounded-xl border border-gray-100 p-10 text-center">
-          <p className="text-gray-400 text-sm">Aucune livraison trouvée.</p>
+        <div className="card p-12 text-center">
+          <p className="text-sm text-ink-3">Aucune livraison</p>
         </div>
       ) : (
-        <div className="bg-white rounded-xl border border-gray-100 divide-y divide-gray-50">
-          {filtered.map(l => {
-            const s = STATUT_LABEL[l.statut] || STATUT_LABEL.en_cours
-            return (
+        <ul className="card p-2">
+          {filtered.map(l => (
+            <li key={l.id}>
               <Link
-                key={l.id}
                 href={`/livraisons/${l.id}`}
-                className="flex items-center justify-between px-5 py-4 hover:bg-gray-50 transition-colors group"
+                className="flex items-center gap-4 px-4 py-3.5 rounded-[10px] hover:bg-raised/60 transition-colors"
               >
-                <div className="flex-1">
-                  <div className="flex items-center gap-2 mb-0.5">
-                    <p className="font-medium text-gray-800 text-sm group-hover:text-blue-600">{l.fournisseur_nom}</p>
-                    <span className={`text-xs px-1.5 py-0.5 rounded-full ${s.cls}`}>{s.label}</span>
-                  </div>
-                  <p className="text-xs text-gray-400">{fmtDate(l.date_livraison)}</p>
-                  <p className="text-xs text-gray-400 mt-0.5">
-                    Total : {fmt(l.total_livraison)} · Payé : {fmt(l.total_paye)}
+                <div className="flex-1 min-w-0">
+                  <p className="text-[15px] truncate">{l.fournisseur_nom}</p>
+                  <p className="text-xs text-ink-3 mt-1">
+                    {fmtDate(l.date_livraison)} · <span className="money">{fmt(l.total_livraison)}</span>
                   </p>
                 </div>
-                <div className="flex items-center gap-3">
-                  {l.reste_a_payer > 0 && (
-                    <span className="text-sm font-semibold text-amber-600">{fmt(l.reste_a_payer)} restant</span>
+                <div className="text-right shrink-0">
+                  {l.reste_a_payer > 0 ? (
+                    <p className="money text-[15px]">{fmt(l.reste_a_payer)}</p>
+                  ) : (
+                    <p className="money text-[15px] text-ink-3">{fmt(l.total_livraison)}</p>
                   )}
-                  <ChevronRight size={16} className="text-gray-300 group-hover:text-gray-500" />
+                  <div className="mt-1"><Stamp statut={l.statut} /></div>
                 </div>
+                <ChevronRight size={16} strokeWidth={1.5} className="text-ink-3 shrink-0" />
               </Link>
-            )
-          })}
-        </div>
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   )
@@ -124,7 +116,7 @@ function LivraisonsContent() {
 
 export default function LivraisonsPage() {
   return (
-    <Suspense fallback={<div className="text-gray-400 text-sm pt-10 text-center">Chargement…</div>}>
+    <Suspense fallback={<Loading />}>
       <LivraisonsContent />
     </Suspense>
   )

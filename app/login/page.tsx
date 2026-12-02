@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Image from 'next/image'
+import { Eye, EyeOff } from 'lucide-react'
 
 export default function LoginPage() {
   const router = useRouter()
@@ -10,7 +11,8 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false)
   const [show, setShow] = useState(false)
 
-  const submit = async () => {
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault()
     if (!password) return
     setLoading(true)
     setError('')
@@ -25,82 +27,53 @@ export default function LoginPage() {
       router.push('/dashboard')
       router.refresh()
     } else {
-      const data = await res.json()
+      const data = await res.json().catch(() => ({}))
       setError(data.error || 'Mot de passe incorrect')
       setLoading(false)
     }
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 overflow-auto bg-page flex items-center justify-center p-4">
       <div className="w-full max-w-sm">
-        {/* Logo + nom */}
-        <div className="text-center mb-8">
-          <div className="flex justify-center mb-4">
-            <Image
-              src="/logo.png"
-              alt="Boucherie Taiba"
-              width={90}
-              height={90}
-              className="object-contain"
-            />
-          </div>
-          <h1 className="text-2xl font-bold text-gray-900">Boucherie Taiba</h1>
-          <p className="text-sm text-amber-700 font-medium mt-1">طيبة · Gestion fournisseurs</p>
+        <div className="flex flex-col items-center text-center mb-8">
+          <Image src="/logo.png" alt="Boucherie Taiba" width={88} height={88} className="object-contain mb-4" priority />
+          <h1 className="text-2xl font-medium text-ink">Boucherie Taiba</h1>
+          <p className="text-sm text-ink-3 mt-1">Livraisons et paiements fournisseurs</p>
         </div>
 
-        {/* Card */}
-        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
-          <h2 className="text-sm font-medium text-gray-700 mb-5">Accès sécurisé</h2>
-
-          <div className="space-y-4">
-            <div>
-              <label className="block text-xs text-gray-500 mb-1.5">Mot de passe</label>
-              <div className="relative">
-                <input
-                  type={show ? 'text' : 'password'}
-                  value={password}
-                  onChange={e => setPassword(e.target.value)}
-                  onKeyDown={e => e.key === 'Enter' && submit()}
-                  placeholder="••••••••"
-                  autoFocus
-                  className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm pr-10 focus:ring-2 focus:ring-red-200 focus:border-red-400 outline-none"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShow(!show)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
-                >
-                  {show ? (
-                    <svg width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                      <path d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19M1 1l22 22"/>
-                    </svg>
-                  ) : (
-                    <svg width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>
-                    </svg>
-                  )}
-                </button>
-              </div>
+        <form onSubmit={submit} className="card p-6 space-y-4 shadow-[0_8px_24px_rgba(31,27,22,0.06)]">
+          <div>
+            <label htmlFor="password" className="label">Mot de passe</label>
+            <div className="relative">
+              <input
+                id="password"
+                type={show ? 'text' : 'password'}
+                value={password}
+                onChange={e => setPassword(e.target.value)}
+                autoFocus
+                autoComplete="current-password"
+                className="field pr-11"
+              />
+              <button
+                type="button"
+                onClick={() => setShow(!show)}
+                aria-label={show ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
+                className="icon-btn absolute right-1 top-1"
+              >
+                {show ? <EyeOff size={18} strokeWidth={1.5} /> : <Eye size={18} strokeWidth={1.5} />}
+              </button>
             </div>
-
-            {error && (
-              <p className="text-sm text-red-600 bg-red-50 px-3 py-2 rounded-lg">{error}</p>
-            )}
-
-            <button
-              onClick={submit}
-              disabled={loading || !password}
-              className="w-full bg-red-600 text-white py-3 rounded-xl text-sm font-medium hover:bg-red-700 disabled:opacity-50 transition-colors"
-            >
-              {loading ? 'Vérification…' : 'Entrer'}
-            </button>
           </div>
-        </div>
 
-        <p className="text-center text-xs text-gray-300 mt-6">
-          Boucherie Taiba · Usage interne
-        </p>
+          {error && <p className="text-sm text-accent bg-accent/5 px-3 py-2 rounded-[10px]">{error}</p>}
+
+          <button type="submit" disabled={loading || !password} className="btn btn-primary w-full h-11">
+            {loading ? 'Vérification…' : 'Entrer'}
+          </button>
+        </form>
+
+        <p className="text-center text-xs text-ink-3 mt-6">Usage interne</p>
       </div>
     </div>
   )

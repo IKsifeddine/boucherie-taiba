@@ -12,6 +12,21 @@ const nav = [
   { href: '/paiements', label: 'Paiements', icon: Banknote },
 ]
 
+const rowCls =
+  'flex w-full items-center gap-2.5 h-10 lg:h-9 px-2.5 rounded-[10px] text-sm transition-colors duration-150'
+
+function Brand() {
+  return (
+    <div className="flex items-center gap-2.5">
+      <Image src="/logo.png" alt="" width={32} height={32} className="object-contain" />
+      <div className="leading-tight">
+        <p className="text-[15px] font-semibold text-ink">Taiba</p>
+        <p className="text-xs text-ink-3">Boucherie · طيبة</p>
+      </div>
+    </div>
+  )
+}
+
 export default function Sidebar() {
   const pathname = usePathname()
   const [open, setOpen] = useState(false)
@@ -21,8 +36,11 @@ export default function Sidebar() {
     window.location.href = '/login'
   }
 
-  const NavLinks = () => (
-    <>
+  // Pas de menu tant qu'on n'est pas connecté
+  if (pathname.startsWith('/login')) return null
+
+  const navLinks = (
+    <div className="space-y-0.5">
       {nav.map(({ href, label, icon: Icon }) => {
         const active = pathname.startsWith(href)
         return (
@@ -30,69 +48,67 @@ export default function Sidebar() {
             key={href}
             href={href}
             onClick={() => setOpen(false)}
-            className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-colors ${
-              active
-                ? 'bg-red-50 text-red-700 font-medium'
-                : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
+            aria-current={active ? 'page' : undefined}
+            className={`${rowCls} ${
+              active ? 'bg-raised text-ink font-medium' : 'text-ink-2 hover:bg-raised/60 hover:text-ink'
             }`}
           >
-            <Icon size={17} />
+            <Icon size={18} strokeWidth={1.5} className={active ? 'text-accent' : 'text-ink-3'} />
             {label}
           </Link>
         )
       })}
-    </>
+    </div>
+  )
+
+  const logoutButton = (
+    <button onClick={logout} className={`${rowCls} text-ink-2 hover:bg-raised/60 hover:text-ink`}>
+      <LogOut size={18} strokeWidth={1.5} className="text-ink-3" />
+      Se déconnecter
+    </button>
   )
 
   return (
     <>
-      {/* Mobile top bar */}
-      <div className="lg:hidden fixed top-0 left-0 right-0 z-30 bg-white border-b border-gray-100 flex items-center justify-between px-4 py-3">
-        <div className="flex items-center gap-2">
-          <Image src="/logo.png" alt="Taiba" width={32} height={32} className="object-contain" />
-          <span className="font-semibold text-sm text-gray-900">Boucherie Taiba</span>
-        </div>
-        <button onClick={() => setOpen(!open)} className="text-gray-600 p-1">
-          {open ? <X size={22} /> : <Menu size={22} />}
+      {/* Barre du haut mobile */}
+      <div className="lg:hidden fixed inset-x-0 top-0 z-30 h-14 bg-card/95 backdrop-blur border-b border-line flex items-center justify-between px-4">
+        <Brand />
+        <button onClick={() => setOpen(!open)} aria-label="Menu" className="icon-btn">
+          {open ? <X size={20} strokeWidth={1.5} /> : <Menu size={20} strokeWidth={1.5} />}
         </button>
       </div>
 
-      {/* Mobile overlay */}
-      {open && (
-        <div
-          className="lg:hidden fixed inset-0 z-20 bg-black/30"
-          onClick={() => setOpen(false)}
-        />
-      )}
+      {/* Voile mobile */}
+      <div
+        onClick={() => setOpen(false)}
+        className={`lg:hidden fixed inset-0 z-20 bg-ink/20 transition-opacity duration-200 ${
+          open ? 'opacity-100' : 'opacity-0 pointer-events-none'
+        }`}
+      />
 
-      {/* Mobile drawer */}
-      <div className={`lg:hidden fixed top-0 left-0 bottom-0 z-40 w-64 bg-white shadow-xl transform transition-transform duration-200 ${open ? 'translate-x-0' : '-translate-x-full'}`}>
-        <div className="px-4 py-4 border-b border-gray-100 flex items-center gap-3 mt-12">
-          <Image src="/logo.png" alt="Taiba" width={40} height={40} className="object-contain" />
-          <div>
-            <p className="font-semibold text-gray-900 text-sm">Boucherie</p>
-            <p className="text-xs text-amber-700 font-medium">Taiba طيبة</p>
-          </div>
-        </div>
-        <nav className="px-3 py-4 space-y-1">
-          <NavLinks />
+      {/* Tiroir mobile */}
+      <div
+        className={`lg:hidden fixed top-14 bottom-0 left-0 z-30 w-64 bg-card border-r border-line flex flex-col p-3
+          transition-transform duration-300 ease-soft ${open ? 'translate-x-0' : '-translate-x-full'}`}
+      >
+        <nav className="flex-1">
+          {navLinks}
         </nav>
+        <div className="border-t border-line pt-3">
+          {logoutButton}
+        </div>
       </div>
 
-      {/* Desktop sidebar */}
-      <aside className="hidden lg:flex w-56 bg-white border-r border-gray-100 flex-col min-h-screen">
-        <div className="px-4 py-4 border-b border-gray-100 flex items-center gap-3">
-          <Image src="/logo.png" alt="Boucherie Taiba" width={40} height={40} className="object-contain" />
-          <div>
-            <p className="font-semibold text-gray-900 text-sm leading-tight">Boucherie</p>
-            <p className="text-xs text-amber-700 font-medium">Taiba طيبة</p>
-          </div>
+      {/* Barre latérale ordinateur */}
+      <aside className="hidden lg:flex sticky top-0 h-screen w-60 shrink-0 bg-card border-r border-line flex-col p-3">
+        <div className="px-2 pt-2 pb-6">
+          <Brand />
         </div>
-        <nav className="flex-1 px-3 py-4 space-y-1">
-          <NavLinks />
+        <nav className="flex-1">
+          {navLinks}
         </nav>
-        <div className="px-5 py-4 border-t border-gray-100">
-          <p className="text-xs text-gray-400">v1.0</p>
+        <div className="border-t border-line pt-3">
+          {logoutButton}
         </div>
       </aside>
     </>

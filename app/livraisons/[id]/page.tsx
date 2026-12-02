@@ -1,7 +1,9 @@
 'use client'
 import { useEffect, useState, use } from 'react'
 import { useRouter } from 'next/navigation'
-import { ArrowLeft, Printer, Plus, Trash2, CheckCircle } from 'lucide-react'
+import { ArrowLeft, Printer, Plus, Trash2 } from 'lucide-react'
+import Stamp, { Loading } from '@/components/Stamp'
+import { fmt, fmtDate } from '@/lib/format'
 
 interface LivraisonDetail {
   id: string
@@ -16,11 +18,6 @@ interface LivraisonDetail {
 interface Ligne { id: string; produit_nom: string; quantite_kg: number; prix_par_kg: number; sous_total: number }
 interface Paiement { id: string; montant: number; date_paiement: string; note: string | null }
 
-const STATUT: Record<string, { label: string; cls: string }> = {
-  en_cours: { label: 'En cours', cls: 'bg-red-50 text-red-600' },
-  partielle: { label: 'Partielle', cls: 'bg-amber-50 text-amber-600' },
-  soldee: { label: 'Soldée', cls: 'bg-green-50 text-green-700' },
-}
 
 function WhatsAppIcon({ size = 16 }: { size?: number }) {
   return (
@@ -106,7 +103,6 @@ export default function LivraisonDetail({ params }: { params: Promise<{ id: stri
   const sendWhatsApp = (paiement: Paiement) => {
     if (!livraison) return
     const telephone = livraison.fournisseur_telephone?.replace(/\s/g, '') || ''
-    const fmtDate = (d: string) => new Date(d).toLocaleDateString('fr-MA', { day: '2-digit', month: 'long', year: 'numeric' })
     const soldeRestant = livraison.reste_a_payer
 
     const lignes_msg = lignes.map(l =>
@@ -151,211 +147,170 @@ export default function LivraisonDetail({ params }: { params: Promise<{ id: stri
     document.body.removeChild(a)
   }
 
-  const fmt = (n: number) => n.toLocaleString('fr-MA', { maximumFractionDigits: 2 }) + ' dh'
-  const fmtDate = (d: string) => new Date(d).toLocaleDateString('fr-MA', { day: '2-digit', month: 'long', year: 'numeric' })
 
-  if (loading) return <div className="text-gray-400 text-sm pt-10 text-center">Chargement…</div>
-  if (!livraison) return <div className="text-red-500 text-sm pt-10 text-center">Livraison introuvable</div>
+  if (loading) return <Loading />
+  if (!livraison) return <p className="pt-16 text-center text-sm text-accent">Livraison introuvable</p>
 
-  const s = STATUT[livraison.statut] || STATUT.en_cours
+  const solde = Number(livraison.reste_a_payer) === 0
 
   return (
-    <div className="max-w-2xl">
-      {/* Header */}
-      <div className="flex items-center gap-3 mb-6">
-        <button onClick={() => router.back()} className="text-gray-400 hover:text-gray-600">
-          <ArrowLeft size={20} />
-        </button>
-        <div className="flex-1 min-w-0">
-          <h1 className="text-xl font-semibold text-gray-900 truncate">{livraison.fournisseur_nom}</h1>
-          <p className="text-sm text-gray-400">{fmtDate(livraison.date_livraison)}</p>
-        </div>
-        <div className="flex items-center gap-2 flex-shrink-0">
-          <span className={`text-xs px-2.5 py-1 rounded-full font-medium ${s.cls}`}>{s.label}</span>
-          <button
-            onClick={deleteLivraison}
-            disabled={deleting}
-            title="Supprimer la livraison"
-            className="text-gray-300 hover:text-red-500 transition-colors p-1"
-          >
-            <Trash2 size={18} />
-          </button>
-        </div>
-      </div>
+    <div className="max-w-3xl">
+      <button onClick={() => router.back()} className="btn btn-ghost -ml-3 mb-4 h-9 px-3">
+        <ArrowLeft size={16} strokeWidth={1.5} />
+        Retour
+      </button>
 
-      {/* Résumé financier */}
-      <div className="grid grid-cols-3 gap-2 mb-5">
-        <div className="bg-white rounded-xl border border-gray-100 p-3 text-center">
-          <p className="text-xs text-gray-400 mb-1">Total</p>
-          <p className="text-base font-semibold text-gray-900">{fmt(livraison.total_livraison)}</p>
-        </div>
-        <div className="bg-white rounded-xl border border-gray-100 p-3 text-center">
-          <p className="text-xs text-gray-400 mb-1">Payé</p>
-          <p className="text-base font-semibold text-green-600">{fmt(livraison.total_paye)}</p>
-        </div>
-        <div className={`rounded-xl border p-3 text-center ${livraison.reste_a_payer === 0 ? 'bg-green-50 border-green-100' : 'bg-red-50 border-red-100'}`}>
-          <p className="text-xs text-gray-400 mb-1">Reste</p>
-          <p className={`text-base font-semibold ${livraison.reste_a_payer === 0 ? 'text-green-600' : 'text-red-600'}`}>
-            {fmt(livraison.reste_a_payer)}
-          </p>
-        </div>
-      </div>
-
-      {/* Articles */}
-      <div className="bg-white rounded-xl border border-gray-100 p-4 mb-4">
-        <h2 className="text-sm font-medium text-gray-700 mb-3">Articles livrés</h2>
-        <div className="divide-y divide-gray-50">
-          {/* Header desktop */}
-          <div className="hidden sm:grid grid-cols-4 pb-2 text-xs text-gray-400">
-            <span className="col-span-2">Produit</span>
-            <span className="text-right">Qté × Prix</span>
-            <span className="text-right">Sous-total</span>
+      {/* Le bon de livraison */}
+      <section className="card p-6 sm:p-8 mb-5">
+        <div className="flex items-start justify-between gap-4">
+          <div className="min-w-0">
+            <p className="text-sm text-ink-3">Bon de livraison</p>
+            <h1 className="text-[28px] leading-tight font-medium truncate mt-1">{livraison.fournisseur_nom}</h1>
+            <p className="text-sm text-ink-2 mt-1">
+              {fmtDate(livraison.date_livraison)}
+              {livraison.fournisseur_telephone && (
+                <span className="money text-ink-3"> · {livraison.fournisseur_telephone}</span>
+              )}
+            </p>
           </div>
-          {lignes.map(l => (
-            <div key={l.id} className="py-2.5">
-              {/* Mobile layout */}
-              <div className="sm:hidden flex justify-between items-start">
-                <div>
-                  <p className="text-sm font-medium text-gray-800">{l.produit_nom}</p>
-                  <p className="text-xs text-gray-400 mt-0.5">{l.quantite_kg} kg × {fmt(l.prix_par_kg)}</p>
-                </div>
-                <p className="text-sm font-semibold text-gray-800">{fmt(l.sous_total)}</p>
-              </div>
-              {/* Desktop layout */}
-              <div className="hidden sm:grid grid-cols-4 text-sm">
-                <span className="col-span-2 font-medium text-gray-800">{l.produit_nom}</span>
-                <span className="text-right text-gray-400">{l.quantite_kg} kg × {fmt(l.prix_par_kg)}</span>
-                <span className="text-right font-medium text-gray-800">{fmt(l.sous_total)}</span>
-              </div>
-            </div>
-          ))}
-          <div className="flex justify-between pt-2.5 text-sm font-semibold text-gray-900">
-            <span>Total</span>
-            <span>{fmt(livraison.total_livraison)}</span>
+          <div className="pt-1 shrink-0"><Stamp statut={livraison.statut} /></div>
+        </div>
+
+        <div className="border-t border-dashed border-ink/15 mt-6 mb-2" />
+
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="text-xs text-ink-3">
+              <th className="text-left font-normal py-2">Article</th>
+              <th className="text-right font-normal py-2 hidden sm:table-cell">Quantité</th>
+              <th className="text-right font-normal py-2 hidden sm:table-cell">Prix / kg</th>
+              <th className="text-right font-normal py-2">Montant</th>
+            </tr>
+          </thead>
+          <tbody>
+            {lignes.map(l => (
+              <tr key={l.id} className="border-t border-line">
+                <td className="py-3 pr-3">
+                  {l.produit_nom}
+                  <span className="money block text-xs text-ink-3 mt-0.5 sm:hidden">
+                    {l.quantite_kg} kg × {fmt(l.prix_par_kg)}
+                  </span>
+                </td>
+                <td className="money text-right text-ink-2 py-3 hidden sm:table-cell">{l.quantite_kg} kg</td>
+                <td className="money text-right text-ink-2 py-3 hidden sm:table-cell">{fmt(l.prix_par_kg)}</td>
+                <td className="money text-right py-3">{fmt(l.sous_total)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+
+        <div className="border-t border-dashed border-ink/15 mt-2 pt-4 space-y-2 text-sm">
+          <div className="flex justify-between">
+            <span className="text-ink-2">Total</span>
+            <span className="money">{fmt(livraison.total_livraison)}</span>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-ink-2">Déjà payé</span>
+            <span className="money">{fmt(livraison.total_paye)}</span>
+          </div>
+          <div className="flex items-baseline justify-between pt-2">
+            <span className="font-medium">Reste à payer</span>
+            <span className={`money text-[28px] font-medium ${solde ? 'text-pos' : 'text-accent'}`}>
+              {fmt(livraison.reste_a_payer)}
+            </span>
           </div>
         </div>
-      </div>
+      </section>
 
       {/* Paiements */}
-      <div className="bg-white rounded-xl border border-gray-100 p-4">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-sm font-medium text-gray-700">Paiements reçus</h2>
-          {livraison.statut !== 'soldee' && (
-            <button
-              onClick={() => setShowPay(!showPay)}
-              className="inline-flex items-center gap-1.5 bg-red-600 text-white px-3 py-1.5 rounded-lg text-xs font-medium hover:bg-red-700 transition-colors"
-            >
-              <Plus size={14} />
-              Paiement
+      <section className="card p-2">
+        <div className="flex items-center justify-between px-4 pt-3 pb-2">
+          <h2 className="text-sm font-medium">Paiements reçus</h2>
+          {livraison.statut !== 'soldee' && !showPay && (
+            <button onClick={() => setShowPay(true)} className="btn btn-primary h-9 px-3">
+              <Plus size={16} strokeWidth={1.75} />
+              Ajouter un paiement
             </button>
           )}
         </div>
 
         {showPay && (
-          <div className="bg-gray-50 rounded-lg p-4 mb-4 space-y-3">
+          <form
+            onSubmit={e => { e.preventDefault(); addPaiement() }}
+            className="m-2 p-4 rounded-[10px] bg-raised/60 space-y-4"
+          >
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs text-gray-500 mb-1">Montant (dh) *</label>
+                <label htmlFor="montant" className="label">Montant (dh)</label>
                 <input
+                  id="montant"
                   type="number"
+                  inputMode="decimal"
                   min="0"
                   step="0.5"
                   value={montant}
                   onChange={e => setMontant(e.target.value)}
-                  placeholder={`Max ${fmt(livraison.reste_a_payer)}`}
-                  className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-red-200 focus:border-red-400 outline-none bg-white"
+                  placeholder={String(livraison.reste_a_payer)}
+                  autoFocus
+                  className="field money"
                 />
               </div>
               <div>
-                <label className="block text-xs text-gray-500 mb-1">Date</label>
-                <input
-                  type="date"
-                  value={datePay}
-                  onChange={e => setDatePay(e.target.value)}
-                  className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-red-200 focus:border-red-400 outline-none bg-white"
-                />
+                <label htmlFor="datePay" className="label">Date</label>
+                <input id="datePay" type="date" value={datePay} onChange={e => setDatePay(e.target.value)} className="field" />
               </div>
             </div>
             <div>
-              <label className="block text-xs text-gray-500 mb-1">Note (optionnel)</label>
-              <input
-                value={note}
-                onChange={e => setNote(e.target.value)}
-                placeholder="ex: espèces"
-                className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-red-200 focus:border-red-400 outline-none"
-              />
+              <label htmlFor="note" className="label">Note (optionnel)</label>
+              <input id="note" value={note} onChange={e => setNote(e.target.value)} placeholder="Espèces" className="field" />
             </div>
             <div className="flex gap-2">
-              <button
-                onClick={addPaiement}
-                disabled={saving || !montant}
-                className="bg-red-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-red-700 disabled:opacity-50 transition-colors"
-              >
+              <button type="submit" disabled={saving || !montant} className="btn btn-primary">
                 {saving ? 'Enregistrement…' : 'Confirmer'}
               </button>
-              <button onClick={() => setShowPay(false)} className="text-sm text-gray-500 px-3">
-                Annuler
-              </button>
+              <button type="button" onClick={() => setShowPay(false)} className="btn btn-ghost">Annuler</button>
             </div>
-          </div>
+          </form>
         )}
 
         {paiements.length === 0 ? (
-          <p className="text-sm text-gray-400 text-center py-4">Aucun paiement encore</p>
+          <p className="text-sm text-ink-3 text-center py-8">Aucun paiement pour l’instant</p>
         ) : (
-          <div className="divide-y divide-gray-50">
+          <ul>
             {paiements.map(p => (
-              <div key={p.id} className="py-3">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-green-700">{fmt(p.montant)}</p>
-                    <p className="text-xs text-gray-400 mt-0.5">{fmtDate(p.date_paiement)}{p.note ? ` · ${p.note}` : ''}</p>
-                  </div>
-                  <div className="flex items-center gap-1.5 flex-shrink-0">
-                    {/* WhatsApp - toujours visible */}
-                    <button
-                      onClick={() => sendWhatsApp(p)}
-                      className="flex items-center gap-1 text-white bg-green-500 hover:bg-green-600 transition-colors px-2 py-1.5 rounded-lg text-xs font-medium"
-                    >
-                      <WhatsAppIcon size={13} />
-                      <span className="hidden sm:inline">WhatsApp</span>
-                    </button>
-                    {/* Reçu */}
-                    <button
-                      onClick={() => openRecu(p.id)}
-                      className="flex items-center gap-1 text-gray-600 bg-gray-100 hover:bg-gray-200 transition-colors px-2 py-1.5 rounded-lg text-xs"
-                    >
-                      <Printer size={13} />
-                      <span className="hidden sm:inline">Reçu</span>
-                    </button>
-                    {/* Supprimer paiement */}
-                    <button
-                      onClick={() => deletePaiement(p.id)}
-                      className="text-gray-300 hover:text-red-400 transition-colors p-1"
-                    >
-                      <Trash2 size={14} />
-                    </button>
-                  </div>
+              <li key={p.id} className="flex items-center gap-3 px-4 py-3 border-t border-line first:border-t-0">
+                <div className="flex-1 min-w-0">
+                  <p className="money text-[15px]">{fmt(p.montant)}</p>
+                  <p className="text-xs text-ink-3 mt-0.5 truncate">
+                    {fmtDate(p.date_paiement)}{p.note ? ` · ${p.note}` : ''}
+                  </p>
                 </div>
-              </div>
+                <button onClick={() => sendWhatsApp(p)} className="btn btn-secondary h-9 px-3 shrink-0">
+                  <WhatsAppIcon size={15} />
+                  <span className="hidden sm:inline">WhatsApp</span>
+                </button>
+                <button onClick={() => openRecu(p.id)} aria-label="Reçu" title="Reçu" className="icon-btn shrink-0">
+                  <Printer size={18} strokeWidth={1.5} />
+                </button>
+                <button
+                  onClick={() => deletePaiement(p.id)}
+                  aria-label="Supprimer le paiement"
+                  title="Supprimer le paiement"
+                  className="icon-btn shrink-0 hover:text-accent"
+                >
+                  <Trash2 size={16} strokeWidth={1.5} />
+                </button>
+              </li>
             ))}
-          </div>
+          </ul>
         )}
+      </section>
 
-        {livraison.statut === 'soldee' && (
-          <div className="flex items-center gap-2 text-green-700 text-sm pt-3 mt-2 border-t border-gray-50">
-            <CheckCircle size={16} />
-            Livraison entièrement soldée
-          </div>
-        )}
-      </div>
-
-      {/* Supprimer livraison */}
-      <div className="mt-6 pt-4 border-t border-gray-100">
+      <div className="mt-8 pt-4 border-t border-line">
         <button
           onClick={deleteLivraison}
           disabled={deleting}
-          className="text-xs text-red-400 hover:text-red-600 transition-colors disabled:opacity-50"
+          className="text-sm text-ink-3 hover:text-accent transition-colors disabled:opacity-50"
         >
           {deleting ? 'Suppression…' : 'Supprimer cette livraison'}
         </button>

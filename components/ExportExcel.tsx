@@ -1,6 +1,6 @@
 'use client'
 import { useState } from 'react'
-import * as XLSX from 'xlsx'
+import { FileSpreadsheet } from 'lucide-react'
 
 export default function ExportExcel() {
   const [loading, setLoading] = useState(false)
@@ -108,23 +108,9 @@ export default function ExportExcel() {
   }
 
   return (
-    <button
-      onClick={generate}
-      disabled={loading}
-      className="inline-flex items-center gap-2 bg-green-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-green-700 disabled:opacity-50 transition-colors"
-    >
-      {loading ? (
-        <svg className="animate-spin" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-          <path d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" opacity=".3"/>
-          <path d="M21 12a9 9 0 00-9-9"/>
-        </svg>
-      ) : (
-        <svg width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-          <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/>
-          <path d="M14 2v6h6M8 13h8M8 17h5"/>
-        </svg>
-      )}
-      {loading ? 'Export en cours…' : 'Exporter Excel'}
+    <button onClick={generate} disabled={loading} className="btn btn-secondary">
+      <FileSpreadsheet size={16} strokeWidth={1.5} />
+      {loading ? 'Export en cours…' : 'Exporter en Excel'}
     </button>
   )
 }

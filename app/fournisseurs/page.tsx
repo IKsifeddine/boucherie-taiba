@@ -2,6 +2,8 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { Plus, Phone, ChevronRight } from 'lucide-react'
+import { Loading } from '@/components/Stamp'
+import { fmt } from '@/lib/format'
 
 interface Fournisseur {
   id: string
@@ -27,7 +29,8 @@ export default function FournisseursPage() {
 
   useEffect(() => { load() }, [])
 
-  const save = async () => {
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault()
     if (!nom.trim()) return
     setError('')
     setSaving(true)
@@ -39,106 +42,93 @@ export default function FournisseursPage() {
       })
       const data = await res.json()
       if (!res.ok || data.error) {
-        setError(data.error || "Erreur lors de l'enregistrement. Les tables existent dans Supabase ?")
+        setError(data.error || "Erreur lors de l'enregistrement")
         setSaving(false)
         return
       }
       setNom(''); setTelephone(''); setShowForm(false); setError('')
       load()
     } catch {
-      setError('Erreur réseau — vérifiez votre connexion')
+      setError('Erreur réseau, vérifiez votre connexion')
     }
     setSaving(false)
   }
 
-  const fmt = (n: number) => n.toLocaleString('fr-MA', { maximumFractionDigits: 2 }) + ' dh'
-
-  if (loading) return <div className="text-gray-400 text-sm pt-10 text-center">Chargement…</div>
+  if (loading) return <Loading />
 
   return (
-    <div className="max-w-2xl">
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-xl font-semibold text-gray-900">Fournisseurs</h1>
-        <button
-          onClick={() => setShowForm(!showForm)}
-          className="inline-flex items-center gap-2 bg-red-600 text-white px-3 py-2 rounded-lg text-sm font-medium hover:bg-red-700 transition-colors"
-        >
-          <Plus size={16} />
-          Ajouter
-        </button>
-      </div>
+    <div className="max-w-3xl">
+      <header className="flex items-end justify-between gap-4 mb-6">
+        <div>
+          <h1 className="text-[28px] leading-tight font-medium">Fournisseurs</h1>
+          <p className="text-sm text-ink-3 mt-1">{fournisseurs.length} enregistré{fournisseurs.length > 1 ? 's' : ''}</p>
+        </div>
+        {!showForm && (
+          <button onClick={() => setShowForm(true)} className="btn btn-primary">
+            <Plus size={16} strokeWidth={1.75} />
+            Ajouter
+          </button>
+        )}
+      </header>
 
       {showForm && (
-        <div className="bg-white rounded-xl border border-gray-100 p-5 mb-5">
-          <h2 className="font-medium text-gray-800 text-sm mb-4">Nouveau fournisseur</h2>
-          <div className="space-y-3">
+        <form onSubmit={save} className="card p-5 mb-5">
+          <h2 className="text-sm font-medium mb-4">Nouveau fournisseur</h2>
+          <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="block text-xs text-gray-500 mb-1">Nom *</label>
-              <input
-                value={nom}
-                onChange={e => setNom(e.target.value)}
-                placeholder="ex: Rachid"
-                className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-red-200 focus:border-red-400 outline-none"
-              />
+              <label htmlFor="nom" className="label">Nom</label>
+              <input id="nom" value={nom} onChange={e => setNom(e.target.value)} placeholder="Rachid" autoFocus className="field" />
             </div>
             <div>
-              <label className="block text-xs text-gray-500 mb-1">Téléphone</label>
-              <input
-                value={telephone}
-                onChange={e => setTelephone(e.target.value)}
-                placeholder="ex: 06 12 34 56 78"
-                className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-red-200 focus:border-red-400 outline-none"
-              />
-            </div>
-            {error && (
-              <p className="text-sm text-red-600 bg-red-50 px-3 py-2 rounded-lg">{error}</p>
-            )}
-            <div className="flex gap-2 pt-1">
-              <button
-                onClick={save}
-                disabled={saving || !nom.trim()}
-                className="bg-red-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-red-700 disabled:opacity-50 transition-colors"
-              >
-                {saving ? 'Enregistrement…' : 'Enregistrer'}
-              </button>
-              <button onClick={() => { setShowForm(false); setError('') }} className="text-sm text-gray-500 hover:text-gray-700 px-3">
-                Annuler
-              </button>
+              <label htmlFor="tel" className="label">Téléphone (optionnel)</label>
+              <input id="tel" type="tel" value={telephone} onChange={e => setTelephone(e.target.value)} placeholder="06 12 34 56 78" className="field" />
             </div>
           </div>
-        </div>
+          {error && <p className="text-sm text-accent bg-accent/5 px-3 py-2 rounded-[10px] mt-4">{error}</p>}
+          <div className="flex gap-2 mt-5">
+            <button type="submit" disabled={saving || !nom.trim()} className="btn btn-primary">
+              {saving ? 'Enregistrement…' : 'Enregistrer'}
+            </button>
+            <button type="button" onClick={() => { setShowForm(false); setError('') }} className="btn btn-ghost">
+              Annuler
+            </button>
+          </div>
+        </form>
       )}
 
       {fournisseurs.length === 0 ? (
-        <div className="bg-white rounded-xl border border-gray-100 p-10 text-center">
-          <p className="text-gray-400 text-sm">Aucun fournisseur. Commencez par en ajouter un.</p>
+        <div className="card p-12 text-center">
+          <p className="text-sm text-ink-3">Aucun fournisseur pour l’instant</p>
         </div>
       ) : (
-        <div className="bg-white rounded-xl border border-gray-100 divide-y divide-gray-50">
+        <ul className="card p-2">
           {fournisseurs.map(f => (
-            <Link
-              key={f.id}
-              href={`/livraisons?fournisseur=${f.id}`}
-              className="flex items-center justify-between px-5 py-4 hover:bg-gray-50 transition-colors group"
-            >
-              <div>
-                <p className="font-medium text-gray-800 text-sm group-hover:text-blue-600">{f.nom}</p>
-                {f.telephone && (
-                  <p className="text-xs text-gray-400 flex items-center gap-1 mt-0.5">
-                    <Phone size={11} /> {f.telephone}
+            <li key={f.id}>
+              <Link
+                href={`/livraisons?fournisseur=${f.id}`}
+                className="flex items-center gap-4 px-4 py-3.5 rounded-[10px] hover:bg-raised/60 transition-colors"
+              >
+                <div className="flex-1 min-w-0">
+                  <p className="text-[15px] truncate">{f.nom}</p>
+                  <p className="text-xs text-ink-3 mt-1 flex items-center gap-3">
+                    {f.telephone && (
+                      <span className="money inline-flex items-center gap-1">
+                        <Phone size={12} strokeWidth={1.5} /> {f.telephone}
+                      </span>
+                    )}
+                    <span>{f.nb_livraisons_en_cours} livraison{f.nb_livraisons_en_cours > 1 ? 's' : ''} à payer</span>
                   </p>
+                </div>
+                {f.solde_total > 0 ? (
+                  <span className="money text-[15px] shrink-0">{fmt(f.solde_total)}</span>
+                ) : (
+                  <span className="text-sm text-pos shrink-0">À jour</span>
                 )}
-                <p className="text-xs text-gray-400 mt-0.5">{f.nb_livraisons_en_cours} livraison(s) en cours</p>
-              </div>
-              <div className="flex items-center gap-3">
-                <span className={`text-sm font-semibold ${f.solde_total > 0 ? 'text-red-600' : 'text-green-600'}`}>
-                  {fmt(f.solde_total)}
-                </span>
-                <ChevronRight size={16} className="text-gray-300 group-hover:text-gray-500" />
-              </div>
-            </Link>
+                <ChevronRight size={16} strokeWidth={1.5} className="text-ink-3 shrink-0" />
+              </Link>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
     </div>
   )
