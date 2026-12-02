@@ -124,3 +124,18 @@ $$ LANGUAGE plpgsql;
 CREATE TRIGGER trigger_statut_livraison
 AFTER INSERT OR UPDATE OR DELETE ON paiements
 FOR EACH ROW EXECUTE FUNCTION update_statut_livraison();
+
+-- ============================================================
+-- SÉCURITÉ : RLS activé, aucune policy publique.
+-- L'app accède aux données uniquement via la clé service_role (serveur).
+-- ============================================================
+ALTER TABLE produits          ENABLE ROW LEVEL SECURITY;
+ALTER TABLE fournisseurs      ENABLE ROW LEVEL SECURITY;
+ALTER TABLE livraisons        ENABLE ROW LEVEL SECURITY;
+ALTER TABLE lignes_livraison  ENABLE ROW LEVEL SECURITY;
+ALTER TABLE paiements         ENABLE ROW LEVEL SECURITY;
+
+-- Les vues contournent RLS par défaut : les rendre dépendantes des droits de l'appelant
+ALTER VIEW livraisons_avec_totaux SET (security_invoker = true);
+ALTER VIEW soldes_fournisseurs    SET (security_invoker = true);
+REVOKE ALL ON livraisons_avec_totaux, soldes_fournisseurs FROM anon, authenticated;

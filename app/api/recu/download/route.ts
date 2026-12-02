@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { supabase } from '@/lib/supabase'
+import { esc } from '@/lib/html'
 import { LOGO_BASE64 } from '@/lib/logo-base64'
 
 export async function GET(req: NextRequest) {
@@ -101,8 +102,8 @@ function buildRecuHtml(paiement: {
   </div>
   <div class="section">
     <div class="section-title">Fournisseur</div>
-    <div class="row"><span style="color:#555">Nom</span><span style="font-weight:500">${paiement.livraison.fournisseur.nom}</span></div>
-    ${paiement.livraison.fournisseur.telephone ? `<div class="row"><span style="color:#555">Telephone</span><span style="font-weight:500">${paiement.livraison.fournisseur.telephone}</span></div>` : ''}
+    <div class="row"><span style="color:#555">Nom</span><span style="font-weight:500">${esc(paiement.livraison.fournisseur.nom)}</span></div>
+    ${paiement.livraison.fournisseur.telephone ? `<div class="row"><span style="color:#555">Telephone</span><span style="font-weight:500">${esc(paiement.livraison.fournisseur.telephone)}</span></div>` : ''}
   </div>
   <div class="section">
     <div class="section-title">Livraison</div>
@@ -114,7 +115,7 @@ function buildRecuHtml(paiement: {
   <div class="total-box">
     <div style="font-size:11px;color:#888;margin-bottom:4px">Versement recu</div>
     <div class="montant">${fmt(paiement.montant)}</div>
-    ${paiement.note ? `<div style="font-size:11px;color:#888;margin-top:6px;font-style:italic">${paiement.note}</div>` : ''}
+    ${paiement.note ? `<div style="font-size:11px;color:#888;margin-top:6px;font-style:italic">${esc(paiement.note)}</div>` : ''}
     ${livraison ? `
     <div class="reste-row"><span>Reste a payer</span><span style="font-weight:bold;color:${solde === 0 ? '#16a34a' : '#d97706'}">${fmt(solde)}</span></div>
     <div><span class="badge">${solde === 0 ? 'Livraison entierement soldee' : 'Paiement partiel'}</span></div>` : ''}

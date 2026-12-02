@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { supabase } from '@/lib/supabase'
+import { esc } from '@/lib/html'
 import { LOGO_BASE64 } from '@/lib/logo-base64'
 
 export async function GET(req: NextRequest) {
@@ -183,8 +184,8 @@ function buildRecuHtml(paiement: {
 
     <div class="section">
       <div class="section-title">Fournisseur</div>
-      <div class="row"><span class="lbl">Nom</span><span class="val">${paiement.livraison.fournisseur.nom}</span></div>
-      ${paiement.livraison.fournisseur.telephone ? `<div class="row"><span class="lbl">Telephone</span><span class="val">${paiement.livraison.fournisseur.telephone}</span></div>` : ''}
+      <div class="row"><span class="lbl">Nom</span><span class="val">${esc(paiement.livraison.fournisseur.nom)}</span></div>
+      ${paiement.livraison.fournisseur.telephone ? `<div class="row"><span class="lbl">Telephone</span><span class="val">${esc(paiement.livraison.fournisseur.telephone)}</span></div>` : ''}
     </div>
 
     <div class="section">
@@ -198,7 +199,7 @@ function buildRecuHtml(paiement: {
     <div class="total-box">
       <div class="t-label">Montant de ce versement</div>
       <div class="montant">${fmt(paiement.montant)}</div>
-      ${paiement.note ? `<div class="t-note">${paiement.note}</div>` : ''}
+      ${paiement.note ? `<div class="t-note">${esc(paiement.note)}</div>` : ''}
       ${livraison ? `
       <div class="reste-row">
         <span style="font-size:13px;color:#555">Reste a payer</span>

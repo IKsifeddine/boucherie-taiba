@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { verifySessionToken } from '@/lib/session'
 
 export function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl
@@ -14,10 +15,11 @@ export function proxy(req: NextRequest) {
     return NextResponse.next()
   }
 
-  const session = req.cookies.get('session')?.value
-  const correct = process.env.APP_PASSWORD
-
-  if (!session || !correct || session !== Buffer.from(correct).toString('base64')) {
+  if (!verifySessionToken(req.cookies.get('session')?.value)) {
+    // Les appels API reçoivent un 401, les pages sont redirigées
+    if (pathname.startsWith('/api/')) {
+      return NextResponse.json({ error: 'Non autorisé' }, { status: 401 })
+    }
     return NextResponse.redirect(new URL('/login', req.url))
   }
 
