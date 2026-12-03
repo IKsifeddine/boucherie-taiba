@@ -76,15 +76,16 @@
   .skeleton {
     @apply rounded-lg bg-raised animate-pulse;
   }
+  /* Opacité seule : un transform (même figé en fin d'animation) ferait de ce bloc
+     le repère des éléments position:fixed, ce qui cassait la page de connexion */
   .page-in {
-    animation: page-in 0.35s var(--ease-soft) both;
+    animation: page-in 0.3s var(--ease-soft) backwards;
   }
 }
 
 @keyframes page-in {
   from {
     opacity: 0;
-    transform: translateY(6px);
   }
 }
 
