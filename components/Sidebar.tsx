@@ -13,7 +13,7 @@ const nav = [
 ]
 
 const rowCls =
-  'flex w-full items-center gap-2.5 h-10 lg:h-9 px-2.5 rounded-[10px] text-sm transition-colors duration-150'
+  'flex w-full items-center gap-2.5 h-11 lg:h-9 px-2.5 rounded-[10px] text-sm transition-colors duration-150'
 
 function Brand() {
   return (

@@ -71,7 +71,7 @@ export default function Dashboard() {
             {debiteurs.length > 1 ? 's' : ''}
           </p>
 
-          <div className="border-t border-dashed border-ink/15 my-6" />
+          <div className="border-t border-line my-6" />
 
           <div className="flex items-baseline justify-between mb-3">
             <h2 className="text-sm font-medium">Par fournisseur</h2>

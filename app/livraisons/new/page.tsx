@@ -205,7 +205,7 @@ export default function NouvelleLivraison() {
           </button>
         </div>
 
-        <div className="border-t border-dashed border-ink/15 pt-4 flex items-baseline justify-between">
+        <div className="border-t border-line pt-4 flex items-baseline justify-between">
           <span className="text-sm text-ink-2">Total livraison</span>
           <span className="money text-[28px] font-medium">{fmt(total)}</span>
         </div>

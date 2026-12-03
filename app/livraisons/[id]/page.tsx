@@ -176,7 +176,7 @@ export default function LivraisonDetail({ params }: { params: Promise<{ id: stri
           <div className="pt-1 shrink-0"><Stamp statut={livraison.statut} /></div>
         </div>
 
-        <div className="border-t border-dashed border-ink/15 mt-6 mb-2" />
+        <div className="border-t border-line mt-6 mb-2" />
 
         <table className="w-full text-sm">
           <thead>
@@ -204,7 +204,7 @@ export default function LivraisonDetail({ params }: { params: Promise<{ id: stri
           </tbody>
         </table>
 
-        <div className="border-t border-dashed border-ink/15 mt-2 pt-4 space-y-2 text-sm">
+        <div className="border-t border-line mt-2 pt-4 space-y-2 text-sm">
           <div className="flex justify-between">
             <span className="text-ink-2">Total</span>
             <span className="money">{fmt(livraison.total_livraison)}</span>
