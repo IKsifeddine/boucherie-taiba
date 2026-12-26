@@ -1,7 +1,7 @@
 'use client'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { Plus, Phone, ChevronRight } from 'lucide-react'
+import { Plus, Phone, Pencil, Trash2 } from 'lucide-react'
 import { Loading } from '@/components/Stamp'
 import { fmt } from '@/lib/format'
 
@@ -16,7 +16,8 @@ interface Fournisseur {
 export default function FournisseursPage() {
   const [fournisseurs, setFournisseurs] = useState<Fournisseur[]>([])
   const [loading, setLoading] = useState(true)
-  const [showForm, setShowForm] = useState(false)
+  // null : fermé, 'new' : ajout, sinon id du fournisseur en cours de modification
+  const [editing, setEditing] = useState<string | null>(null)
   const [nom, setNom] = useState('')
   const [telephone, setTelephone] = useState('')
   const [saving, setSaving] = useState(false)
@@ -29,14 +30,21 @@ export default function FournisseursPage() {
 
   useEffect(() => { load() }, [])
 
+  const openForm = (f?: Fournisseur) => {
+    setEditing(f?.id ?? 'new')
+    setNom(f?.nom ?? '')
+    setTelephone(f?.telephone ?? '')
+    setError('')
+  }
+
   const save = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!nom.trim()) return
     setError('')
     setSaving(true)
     try {
-      const res = await fetch('/api/fournisseurs', {
-        method: 'POST',
+      const res = await fetch(editing === 'new' ? '/api/fournisseurs' : `/api/fournisseurs/${editing}`, {
+        method: editing === 'new' ? 'POST' : 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ nom: nom.trim(), telephone: telephone.trim() }),
       })
@@ -46,8 +54,40 @@ export default function FournisseursPage() {
         setSaving(false)
         return
       }
-      setNom(''); setTelephone(''); setShowForm(false); setError('')
+      setEditing(null)
       load()
+    } catch {
+      setError('Erreur réseau, vérifiez votre connexion')
+    }
+    setSaving(false)
+  }
+
+  const remove = async () => {
+    // le nom enregistré, pas celui en cours de saisie
+    const f = fournisseurs.find(f => f.id === editing)
+    if (!confirm(`Supprimer le fournisseur ${f?.nom} ?`)) return
+    setError('')
+    setSaving(true)
+    try {
+      let res = await fetch(`/api/fournisseurs/${editing}`, { method: 'DELETE' })
+      if (res.status === 409) {
+        const { livraisons } = await res.json()
+        if (!confirm(
+          `Attention : ce fournisseur a ${livraisons} livraison${livraisons > 1 ? 's' : ''}. ` +
+          'Elles seront supprimées avec tous leurs paiements. Cette action est irréversible. Continuer ?'
+        )) {
+          setSaving(false)
+          return
+        }
+        res = await fetch(`/api/fournisseurs/${editing}?avec_livraisons=1`, { method: 'DELETE' })
+      }
+      if (res.ok) {
+        setEditing(null)
+        load()
+      } else {
+        const data = await res.json()
+        setError(data.error || 'Erreur lors de la suppression')
+      }
     } catch {
       setError('Erreur réseau, vérifiez votre connexion')
     }
@@ -56,6 +96,37 @@ export default function FournisseursPage() {
 
   if (loading) return <Loading />
 
+  const form = (
+    <form onSubmit={save} className={editing === 'new' ? 'card p-5 mb-5' : 'p-4'}>
+      <h2 className="text-sm font-medium mb-4">{editing === 'new' ? 'Nouveau fournisseur' : 'Modifier le fournisseur'}</h2>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label htmlFor="nom" className="label">Nom</label>
+          <input id="nom" value={nom} onChange={e => setNom(e.target.value)} placeholder="Rachid" autoFocus className="field" />
+        </div>
+        <div>
+          <label htmlFor="tel" className="label">Téléphone (optionnel)</label>
+          <input id="tel" type="tel" value={telephone} onChange={e => setTelephone(e.target.value)} placeholder="06 12 34 56 78" className="field" />
+        </div>
+      </div>
+      {error && <p className="text-sm text-accent bg-accent/5 px-3 py-2 rounded-[10px] mt-4">{error}</p>}
+      <div className="flex flex-wrap gap-2 mt-5">
+        <button type="submit" disabled={saving || !nom.trim()} className="btn btn-primary">
+          {saving ? 'Enregistrement…' : 'Enregistrer'}
+        </button>
+        <button type="button" onClick={() => setEditing(null)} className="btn btn-ghost">
+          Annuler
+        </button>
+        {editing !== 'new' && (
+          <button type="button" onClick={remove} disabled={saving} className="btn btn-ghost text-accent hover:text-accent max-sm:w-full sm:ml-auto">
+            <Trash2 size={16} strokeWidth={1.5} />
+            Supprimer
+          </button>
+        )}
+      </div>
+    </form>
+  )
+
   return (
     <div className="max-w-3xl">
       <header className="flex items-end justify-between gap-4 mb-6">
@@ -63,38 +134,15 @@ export default function FournisseursPage() {
           <h1 className="text-[28px] leading-tight font-medium">Fournisseurs</h1>
           <p className="text-sm text-ink-3 mt-1">{fournisseurs.length} enregistré{fournisseurs.length > 1 ? 's' : ''}</p>
         </div>
-        {!showForm && (
-          <button onClick={() => setShowForm(true)} className="btn btn-primary">
+        {editing !== 'new' && (
+          <button onClick={() => openForm()} className="btn btn-primary">
             <Plus size={16} strokeWidth={1.75} />
             Ajouter
           </button>
         )}
       </header>
 
-      {showForm && (
-        <form onSubmit={save} className="card p-5 mb-5">
-          <h2 className="text-sm font-medium mb-4">Nouveau fournisseur</h2>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label htmlFor="nom" className="label">Nom</label>
-              <input id="nom" value={nom} onChange={e => setNom(e.target.value)} placeholder="Rachid" autoFocus className="field" />
-            </div>
-            <div>
-              <label htmlFor="tel" className="label">Téléphone (optionnel)</label>
-              <input id="tel" type="tel" value={telephone} onChange={e => setTelephone(e.target.value)} placeholder="06 12 34 56 78" className="field" />
-            </div>
-          </div>
-          {error && <p className="text-sm text-accent bg-accent/5 px-3 py-2 rounded-[10px] mt-4">{error}</p>}
-          <div className="flex gap-2 mt-5">
-            <button type="submit" disabled={saving || !nom.trim()} className="btn btn-primary">
-              {saving ? 'Enregistrement…' : 'Enregistrer'}
-            </button>
-            <button type="button" onClick={() => { setShowForm(false); setError('') }} className="btn btn-ghost">
-              Annuler
-            </button>
-          </div>
-        </form>
-      )}
+      {editing === 'new' && form}
 
       {fournisseurs.length === 0 ? (
         <div className="card p-12 text-center">
@@ -102,15 +150,17 @@ export default function FournisseursPage() {
         </div>
       ) : (
         <ul className="card p-2">
-          {fournisseurs.map(f => (
-            <li key={f.id}>
+          {fournisseurs.map(f => editing === f.id ? (
+            <li key={f.id}>{form}</li>
+          ) : (
+            <li key={f.id} className="flex items-center gap-1">
               <Link
                 href={`/livraisons?fournisseur=${f.id}`}
-                className="flex items-center gap-4 px-4 py-3.5 rounded-[10px] hover:bg-raised/60 transition-colors"
+                className="flex flex-1 min-w-0 items-center gap-4 px-4 py-3.5 rounded-[10px] hover:bg-raised/60 transition-colors"
               >
                 <div className="flex-1 min-w-0">
                   <p className="text-[15px] truncate">{f.nom}</p>
-                  <p className="text-xs text-ink-3 mt-1 flex items-center gap-3">
+                  <p className="text-xs text-ink-3 mt-1 flex flex-wrap items-center gap-x-3 whitespace-nowrap">
                     {f.telephone && (
                       <span className="money inline-flex items-center gap-1">
                         <Phone size={12} strokeWidth={1.5} /> {f.telephone}
@@ -124,8 +174,15 @@ export default function FournisseursPage() {
                 ) : (
                   <span className="text-sm text-pos shrink-0">À jour</span>
                 )}
-                <ChevronRight size={16} strokeWidth={1.5} className="text-ink-3 shrink-0" />
               </Link>
+              <button
+                onClick={() => openForm(f)}
+                aria-label={`Modifier ou supprimer ${f.nom}`}
+                title="Modifier ou supprimer"
+                className="icon-btn shrink-0"
+              >
+                <Pencil size={16} strokeWidth={1.5} />
+              </button>
             </li>
           ))}
         </ul>
